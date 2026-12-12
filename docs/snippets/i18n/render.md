@@ -10,4 +10,8 @@ Render a translated label in a Rails view with the `i18n_t` helper.
       variables — interpolation values for the string
       profile   — locale profile override (defaults to the configured profile) %>
 <h1><%= i18n_t("hero.title", name: current_user.name) %></h1>
+
+<%# plurals: a numeric count picks q.count.one / .few / .many / .other
+      for the profile locale, or an ICU {count, plural, …} block in the value %>
+<p><%= i18n_t("q.count", count: @questions.size) %></p>
 ```
