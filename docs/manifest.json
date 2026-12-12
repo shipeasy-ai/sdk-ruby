@@ -38,7 +38,8 @@
     },
     "i18n": {
       "setup": "snippets/i18n/setup.md",
-      "render": "snippets/i18n/render.md"
+      "render": "snippets/i18n/render.md",
+      "format": "snippets/i18n/format.md"
     },
     "ops": {
       "see": "snippets/ops/see.md"

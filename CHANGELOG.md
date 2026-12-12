@@ -1,5 +1,18 @@
 # Changelog
 
+## 4.11.0 (2026-12-12)
+
+### `Shipeasy::I18n.format` — dates, numbers, money and lists in the profile's locale (shipeasy ops #747)
+
+Server-written copy (emails, SMS, PDFs, notifications) had no way to format
+values in the profile's locale. `Shipeasy::I18n.format.date / time / number /
+currency / list / relative(value, profile:, **opts)` is the Ruby counterpart of
+`i18n.format` in the TypeScript SDK, with the same defaults (numeric date, hour
+and minute, up to 3 fraction digits, conjunction lists, `numeric: :auto`
+relative time), so server and browser render the same strings. The locale is
+the profile name's head (`ru:prod` → `ru`). Locale data is CLDR via the new
+runtime dependency `twitter_cldr`, loaded on the first call.
+
 ## 4.10.0 (2026-12-12)
 
 ### `Shipeasy::I18n.t` translates outside views, with a fallback (shipeasy ops #747)
