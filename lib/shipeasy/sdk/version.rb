@@ -1,5 +1,5 @@
 module Shipeasy
   module SDK
-    VERSION = "4.11.0"
+    VERSION = "4.12.0"
   end
 end

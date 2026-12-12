@@ -107,3 +107,22 @@ RSpec.describe "Shipeasy::I18n.format" do
     end
   end
 end
+
+RSpec.describe "Shipeasy::I18n.locale" do
+  before { Shipeasy.reset_config! }
+  after { Shipeasy.reset_config! }
+
+  it "reads the profile's locale tag" do
+    expect(Shipeasy::I18n.locale(profile: "ru:prod")).to eq("ru")
+    expect(Shipeasy::I18n.locale(profile: "pt-BR:staging")).to eq("pt-BR")
+  end
+
+  it "falls back to en when the profile names no locale" do
+    expect(Shipeasy::I18n.locale(profile: "marketing")).to eq("en")
+  end
+
+  it "defaults to config.profile" do
+    Shipeasy.configure { |c| c.profile = "de:prod" }
+    expect(Shipeasy::I18n.locale).to eq("de")
+  end
+end

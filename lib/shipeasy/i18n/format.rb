@@ -26,6 +26,17 @@ module Shipeasy
     end
     module_function :format
 
+    # The BCP 47 locale a profile renders in (`"ru:prod"` → `"ru"`,
+    # `"pt-BR:prod"` → `"pt-BR"`), defaulting to `config.profile`; `"en"` when
+    # the profile names no locale (a custom `marketing` profile). Same rule as
+    # `i18n.locale` in the TS SDK and the CDN loader, so code that hands the
+    # locale to another library (`I18n.l`, a PDF renderer) agrees with what
+    # `t` and `format` render. Needs no network and no CLDR data.
+    def locale(profile: nil)
+      Formatter.locale_from_profile(profile || Shipeasy.config.profile) || "en"
+    end
+    module_function :locale
+
     module Formatter
       module_function
 

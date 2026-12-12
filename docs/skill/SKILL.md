@@ -171,6 +171,9 @@ Shipeasy::I18n.format.list(%w[SMS email], profile: "ru:prod")      # "SMS и ema
 Shipeasy::I18n.format.relative(-3, unit: :day, profile: "ru:prod") # "3 дня назад"
 ```
 
+`Shipeasy::I18n.locale(profile:)` (view: `i18n_locale`) returns the profile's BCP 47
+locale (`"ru"` for `ru:prod`, `"en"` when it names none) for `<html lang>` or another library.
+
 Anywhere (Rails or not): `<%= Shipeasy.i18n_script_tag %>` emits the loader tag
 (public client key). Every argument is optional — key, profile and CDN base come
 from `configure`; pass one only to override it for that tag.

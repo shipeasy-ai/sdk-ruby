@@ -1,5 +1,16 @@
 # Changelog
 
+## 4.12.0 (2026-12-12)
+
+### `Shipeasy::I18n.locale` / `i18n_locale` (shipeasy ops #743 parity)
+
+`i18n.locale` in the TypeScript SDK had no Ruby counterpart, so code that
+hands the locale to another library (`I18n.l`, a PDF renderer, `<html lang>`)
+had to parse the profile name itself. `Shipeasy::I18n.locale(profile: nil)`
+and the `i18n_locale(profile: nil)` view helper return the BCP 47 locale the
+profile renders in (`ru` for `ru:prod`, `pt-BR` for `pt-BR:prod`), or `en`
+when the profile names none. Same rule `t` and `format` use. Additive.
+
 ## 4.11.0 (2026-12-12)
 
 ### `Shipeasy::I18n.format` — dates, numbers, money and lists in the profile's locale (shipeasy ops #747)
@@ -28,7 +39,6 @@ keywords or a hash, and a numeric `count` selects a plural form as in 4.9.0.
 profiles are now cached in process for `label_file_cache_ttl`, so a plain-Ruby
 caller does not refetch the profile on every call.
 
-## 4.8.1 (2026-12-12)
 ## 4.9.1 (2026-12-12)
 
 ### `i18n_head_tags(profile:)` loads the profile it inlines (shipeasy ops #740)
