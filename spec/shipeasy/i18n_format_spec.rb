@@ -1,0 +1,109 @@
+require "spec_helper"
+
+# Shipeasy::I18n.format — locale-bound formatters with the TS SDK's
+# `i18n.format` defaults. Expected strings are what `Intl` returns in Node for
+# the same locale + options, so server and browser copy match.
+RSpec.describe "Shipeasy::I18n.format" do
+  let(:f) { Shipeasy::I18n.format }
+  let(:at) { Time.utc(2026, 12, 11, 12, 0, 0) }
+  let(:nbsp) { " " }
+
+  after { Shipeasy.reset_config! }
+
+  it "reads the locale from the profile name" do
+    expect(f.locale_from_profile("pt-BR:prod")).to eq("pt-BR")
+    expect(f.locale_from_profile("ru:prod")).to eq("ru")
+    expect(f.locale_from_profile("marketing campaign")).to be_nil
+  end
+
+  describe "date / time" do
+    it "defaults to the locale's numeric date" do
+      expect(f.date(at, profile: "en:prod")).to eq("12/11/2026")
+      expect(f.date(at, profile: "ru:prod")).to eq("11.12.2026")
+      expect(f.date(at, profile: "en-GB:prod")).to eq("11/12/2026")
+    end
+
+    it "takes a CLDR date_style" do
+      expect(f.date(at, profile: "en:prod", date_style: :full)).to eq("Friday, December 11, 2026")
+      expect(f.date(at, profile: "de:prod", date_style: :long)).to eq("11. Dezember 2026")
+    end
+
+    it "formats the time of day in the value's own zone" do
+      expect(f.time(at, profile: "en:prod")).to eq("12:00 PM")
+      expect(f.time(at, profile: "ru:prod")).to eq("12:00")
+      expect(f.time(Time.new(2026, 12, 11, 9, 5, 0, "+03:00"), locale: "en")).to eq("9:05 AM")
+      expect(f.time(at, locale: "en", time_zone: "+03:00")).to eq("3:00 PM")
+    end
+
+    it "accepts a Date, an ISO string and epoch milliseconds" do
+      expect(f.date(Date.new(2026, 1, 2), locale: "en")).to eq("1/2/2026")
+      expect(f.date("2026-12-11T12:00:00Z", locale: "en")).to eq("12/11/2026")
+      expect(f.date(at.to_i * 1000, locale: "en", time_zone: "+00:00")).to eq("12/11/2026")
+    end
+
+    it "renders an unparseable value as Invalid Date instead of raising" do
+      expect(f.date("not a date", locale: "en")).to eq("Invalid Date")
+      expect(f.time(nil, locale: "en")).to eq("Invalid Date")
+    end
+  end
+
+  describe "number / currency" do
+    it "groups and rounds to 3 fraction digits by default" do
+      expect(f.number(1_234_567.5, profile: "en:prod")).to eq("1,234,567.5")
+      expect(f.number(1_234_567.5, profile: "ru:prod")).to eq("1#{nbsp}234#{nbsp}567,5")
+      expect(f.number(1.23456, profile: "en:prod")).to eq("1.235")
+      expect(f.number(5, profile: "en:prod")).to eq("5")
+    end
+
+    it "honours fraction digit bounds and percent" do
+      expect(f.number(5, locale: "en", minimum_fraction_digits: 2)).to eq("5.00")
+      expect(f.number(1.5, locale: "en", maximum_fraction_digits: 0)).to eq("2")
+      expect(f.number(0.256, locale: "en", style: :percent)).to eq("26%")
+    end
+
+    it "formats money with the currency's own placement and minor units" do
+      expect(f.currency(10, "EUR", profile: "en:prod")).to eq("€10.00")
+      expect(f.currency(10, "EUR", profile: "ru:prod")).to eq("10,00#{nbsp}€")
+      expect(f.currency(10.5, "JPY", locale: "ja")).to eq("¥11")
+    end
+  end
+
+  describe "list" do
+    it "joins as a conjunction by default" do
+      expect(f.list(%w[SMS email], profile: "ru:prod")).to eq("SMS и email")
+      expect(f.list(%w[a b c], profile: "en:prod")).to eq("a, b, and c")
+    end
+
+    it "supports disjunction" do
+      expect(f.list(%w[a b c], profile: "en:prod", type: :disjunction)).to eq("a, b, or c")
+    end
+  end
+
+  describe "relative" do
+    it "formats an amount of a unit, numeric: :auto by default" do
+      expect(f.relative(-3, unit: :day, profile: "ru:prod")).to eq("3 дня назад")
+      expect(f.relative(-1, unit: :day, profile: "en:prod")).to eq("yesterday")
+      expect(f.relative(-1, unit: :day, profile: "en:prod", numeric: :always)).to eq("1 day ago")
+      expect(f.relative(2, unit: :hours, profile: "en:prod")).to eq("in 2 hours")
+    end
+
+    it "picks the unit from a date's distance to now:" do
+      expect(f.relative(at - 40 * 86_400, now: at, profile: "ru:prod")).to eq("в прошлом месяце")
+      expect(f.relative(at + 7200, now: at, profile: "en:prod")).to eq("in 2 hours")
+      expect(f.relative(at, now: at, profile: "en:prod")).to eq("now")
+    end
+  end
+
+  describe "locale resolution" do
+    it "falls back to the language, then English" do
+      expect(f.date(at, profile: "pt-BR:prod")).to eq("11/12/2026")
+      expect(f.date(at, profile: "xx:prod")).to eq("12/11/2026")
+      expect(f.date(at, profile: "marketing")).to eq("12/11/2026")
+    end
+
+    it "defaults to config.profile" do
+      Shipeasy.configure { |c| c.profile = "de:prod" }
+      expect(f.list(%w[a b])).to eq("a und b")
+    end
+  end
+end

@@ -43,6 +43,11 @@ Gem::Specification.new do |spec|
   spec.bindir      = "bin"
   spec.executables = ["shipeasy-skill"]
 
+  # CLDR locale data (month names, relative-time phrases, currency and list
+  # patterns) for Shipeasy::I18n.format — Ruby has no Intl/ICU. Required lazily
+  # on the first format call, so it costs nothing at boot.
+  spec.add_dependency "twitter_cldr", "~> 6.12"
+
   spec.add_development_dependency "rspec",   "~> 3.13"
   spec.add_development_dependency "rake",    "~> 13.0"
   spec.add_development_dependency "rubocop", "~> 1.71"

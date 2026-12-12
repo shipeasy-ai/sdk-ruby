@@ -161,11 +161,21 @@ Outside views (mailers, jobs, services — Rails optional), with the JS SDK's
 Shipeasy::I18n.t("email.welcome.subject", "Welcome, {{name}}", name: user.name, profile: "ru:prod")
 ```
 
+Dates, numbers, money and lists in the profile's locale (same strings as the JS
+SDK's `i18n.format`; Rails optional):
+
+```ruby
+Shipeasy::I18n.format.date(order.created_at, profile: "ru:prod")   # "11.12.2026"
+Shipeasy::I18n.format.currency(10, "EUR", profile: "ru:prod")      # "10,00 €"
+Shipeasy::I18n.format.list(%w[SMS email], profile: "ru:prod")      # "SMS и email"
+Shipeasy::I18n.format.relative(-3, unit: :day, profile: "ru:prod") # "3 дня назад"
+```
+
 Anywhere (Rails or not): `<%= Shipeasy.i18n_script_tag %>` emits the loader tag
 (public client key). Every argument is optional — key, profile and CDN base come
 from `configure`; pass one only to override it for that tag.
 
-→ More: `pages/i18n.md` · snippets `snippets/i18n/{setup,render}.md`.
+→ More: `pages/i18n.md` · snippets `snippets/i18n/{setup,render,format}.md`.
 
 ## Other surfaces
 
