@@ -1,3 +1,5 @@
+require_relative "plurals"
+
 module Shipeasy
   module I18n
     module ViewHelpers
@@ -39,7 +41,11 @@ module Shipeasy
         content_tag(:script, "", attrs)
       end
 
-      def i18n_t(key, variables = {}, profile: nil)
+      # Variables may be a positional hash or bare keywords
+      # (`i18n_t("q.count", count: 5)`); on Ruby 3 the keyword form used to
+      # raise ArgumentError (unknown keyword) because only `profile:` was declared.
+      def i18n_t(key, variables = {}, profile: nil, **keyword_variables)
+        variables = variables.merge(keyword_variables) unless keyword_variables.empty?
         config = Shipeasy.config
         # render_keys_only (default: env==test): return the key verbatim,
         # skipping value resolution + interpolation so tests assert stable data.
@@ -50,9 +56,13 @@ module Shipeasy
         )
         return key unless label_file && label_file["strings"]
 
-        value = label_file["strings"][key] || key
+        strings = label_file["strings"]
+        locale  = label_file["locale"] || (profile || config.profile).to_s.split(":").first
+        # Plurals: a numeric `count` tries key.<category>, key.other, then key.
+        found = Shipeasy::I18n::Plurals.candidate_keys(key, variables, locale).find { |k| strings[k] }
+        value = found ? strings[found] : key
         variables.each { |k, v| value = value.gsub("{{#{k}}}", v.to_s) }
-        value
+        Shipeasy::I18n::Plurals.format(value, variables, locale)
       end
     end
   end

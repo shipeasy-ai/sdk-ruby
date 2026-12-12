@@ -9,6 +9,20 @@ the loader `<script>` still carried `config.profile`, so the loader replaced
 the inlined per-user language with the default one. The view helper
 `i18n_script_tag` now takes `profile:` (default `config.profile`) and
 `i18n_head_tags` forwards it, so both halves name the same profile.
+## 4.9.0 (2026-12-12)
+
+### Plural forms in `i18n_t` (shipeasy ops #744)
+
+A numeric `count` now selects a plural form for the profile's locale.
+`i18n_t` looks up `key.<category>` (`zero`/`one`/`two`/`few`/`many`/`other`),
+then `key.other`, then `key`. ICU blocks (`{count, plural, =0 {…} one {# …}
+other {# …}}`) in values are expanded. The CLDR cardinal rules for common
+locales are built in, and any other locale uses the English rule. The behaviour
+matches `i18n.t()` in sdk-ts 9.6.0.
+
+`i18n_t` also accepts variables as bare keywords (`i18n_t("hero.title",
+name: n)`), which is the form the docs show. On Ruby 3 that form raised
+`ArgumentError` (unknown keyword) before this release.
 
 ## 4.8.0 (2026-11-21)
 
