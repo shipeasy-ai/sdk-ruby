@@ -36,12 +36,33 @@ module Shipeasy
 
       private
 
+      # Outside Rails (Sinatra, Rack, jobs) there is no Rails.cache, and every
+      # i18n_t / Shipeasy::I18n.locale call used to make its own HTTP request.
+      # This process-wide store is the fallback: same key and TTL, and a failed
+      # fetch (nil) is never stored, so the next call retries.
+      LOCAL_CACHE = {}
+      LOCAL_CACHE_LOCK = Mutex.new
+
+      def self.clear_cache!
+        LOCAL_CACHE_LOCK.synchronize { LOCAL_CACHE.clear }
+      end
+
       def cache_fetch(key, ttl, &block)
-        if defined?(::Rails) && ::Rails.cache
-          ::Rails.cache.fetch(key, expires_in: ttl.seconds, &block)
-        else
-          block.call
+        if defined?(::Rails) && ::Rails.respond_to?(:cache) && ::Rails.cache
+          return ::Rails.cache.fetch(key, expires_in: ttl.seconds, &block)
         end
+
+        now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        hit = LOCAL_CACHE_LOCK.synchronize { LOCAL_CACHE[key] }
+        return hit[:value] if hit && hit[:expires_at] > now
+
+        value = block.call
+        unless value.nil? || ttl.to_f <= 0
+          LOCAL_CACHE_LOCK.synchronize do
+            LOCAL_CACHE[key] = { value: value, expires_at: now + ttl.to_f }
+          end
+        end
+        value
       end
 
       def http_get_json(url, headers = {})

@@ -24,6 +24,14 @@ relative-time phrasing for 12 languages, and currency symbols. Anything else
 gets locale-neutral output. The formatters never raise: a bad date renders
 `Invalid Date` and a bad number renders `NaN`. Additive.
 
+### Strings are cached in-process outside Rails
+
+Without `Rails.cache` (Sinatra, plain Rack, background jobs) the label fetcher
+had no cache, so every `i18n_t` and `Shipeasy::I18n.locale` call made its own
+HTTP request. It now keeps a process-wide copy per key and profile for
+`label_file_cache_ttl` seconds. A failed fetch is not cached, and
+`Shipeasy.reset_config!` clears it. Rails apps still use `Rails.cache`.
+
 ## 4.9.1 (2026-12-12)
 
 ### `i18n_head_tags(profile:)` loads the profile it inlines (shipeasy ops #740)

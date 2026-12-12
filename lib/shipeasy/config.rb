@@ -433,6 +433,7 @@ module Shipeasy
         @boot_thread = nil
       end
       @config = nil
+      Shipeasy::I18n::LabelFetcher.clear_cache! if defined?(Shipeasy::I18n::LabelFetcher)
       @flags_pid = nil
       @flags&.destroy
       @flags = nil
