@@ -1,5 +1,29 @@
 # Changelog
 
+## 4.10.0 (2026-12-12)
+
+### `i18n_locale` and locale-bound formatters (shipeasy ops #743 / #744 / #740 parity)
+
+Copy rendered in Russian now comes with Russian dates, numbers and lists. Two
+new view helpers do this, and matching module functions work outside Rails:
+
+- `i18n_locale(profile: nil)` / `Shipeasy::I18n.locale(profile: nil)` returns
+  the BCP 47 locale the profile renders in. That is the published blob's
+  `locale`, else the profile's language (`ru` for `ru:prod`), else `"en"`.
+- `i18n_format(profile: nil)` / `Shipeasy::I18n.format(profile: nil)` returns a
+  `Shipeasy::I18n::Formatter` bound to that locale, with `date`, `time`,
+  `number`, `currency(value, code)`, `list` and `relative`. It mirrors
+  `i18n.format` in sdk-ts 9.7.0 and uses the same defaults: a short date, hour
+  and minute, at most 3 fraction digits, `"a, b, and c"`, and
+  `numeric: :auto` relative time ("yesterday"). With a date, `relative` picks
+  the unit from the distance to `now:`.
+
+Ruby has no `Intl`, so the locale data comes from `::I18n` (rails-i18n or your
+app's locale files) for that exact locale. Built-in tables cover list words,
+relative-time phrasing for 12 languages, and currency symbols. Anything else
+gets locale-neutral output. The formatters never raise: a bad date renders
+`Invalid Date` and a bad number renders `NaN`. Additive.
+
 ## 4.9.1 (2026-12-12)
 
 ### `i18n_head_tags(profile:)` loads the profile it inlines (shipeasy ops #740)

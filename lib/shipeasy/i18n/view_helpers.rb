@@ -1,4 +1,5 @@
 require_relative "plurals"
+require_relative "locale"
 
 module Shipeasy
   module I18n
@@ -39,6 +40,23 @@ module Shipeasy
         # swallowing whatever the layout puts after us in the <head> (the
         # bootstrap tag, most often). An explicit close tag is required.
         content_tag(:script, "", attrs)
+      end
+
+      # BCP 47 locale the profile renders in (blob `locale`, else the profile's
+      # language, else "en") — e.g. for `<html lang="<%= i18n_locale %>">`.
+      def i18n_locale(profile: nil)
+        Shipeasy::I18n.locale(profile: profile)
+      end
+
+      # Formatters bound to i18n_locale(profile:):
+      #   <%= i18n_format.date(order.placed_at) %>
+      #   <%= i18n_format(profile: "ru:prod").currency(9.99, "EUR") %>
+      # Memoized per profile for the life of the view (one render), so a table
+      # formatting a column of cells resolves the locale once, not per cell.
+      def i18n_format(profile: nil)
+        @shipeasy_i18n_formats ||= {}
+        @shipeasy_i18n_formats[profile || Shipeasy.config.profile] ||=
+          Shipeasy::I18n.format(profile: profile)
       end
 
       # Variables may be a positional hash or bare keywords

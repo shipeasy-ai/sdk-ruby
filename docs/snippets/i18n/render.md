@@ -14,4 +14,8 @@ Render a translated label in a Rails view with the `i18n_t` helper.
 <%# plurals: a numeric count picks q.count.one / .few / .many / .other
       for the profile locale, or an ICU {count, plural, …} block in the value %>
 <p><%= i18n_t("q.count", count: @questions.size) %></p>
+
+<%# dates, numbers, money, lists and "3 days ago" in the profile's locale %>
+<td><%= i18n_format.date(order.placed_at) %></td>
+<td><%= i18n_format.currency(order.total, "EUR") %></td>
 ```

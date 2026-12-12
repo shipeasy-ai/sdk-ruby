@@ -10,6 +10,8 @@ require_relative "shipeasy/sdk/anon_id"
 require_relative "shipeasy/sdk/override_cookie"
 require_relative "shipeasy/sdk/rack_middleware"
 require_relative "shipeasy/i18n/label_fetcher"
+# Shipeasy::I18n.locale / .format work outside Rails too (Sinatra, jobs, mailers).
+require_relative "shipeasy/i18n/locale"
 
 # Rails-only surface. Skipped on plain Ruby so the gem stays usable in
 # non-Rails apps (Sinatra, Hanami, scripts) without pulling Rails in.
