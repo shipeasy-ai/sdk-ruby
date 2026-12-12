@@ -69,10 +69,11 @@ RSpec.describe "Shipeasy::I18n.t" do
 end
 
 RSpec.describe Shipeasy::I18n::LabelFetcher do
-  after { described_class.clear_memory_cache! }
+  after { Shipeasy.reset_config! }
 
   it "caches a profile in process when Rails.cache is unavailable" do
     calls = 0
+    Shipeasy.configure { |c| c.public_key = "pk_test" }
     fetcher = described_class.new(Shipeasy.config)
     allow(fetcher).to receive(:http_get_json) { calls += 1; { "strings" => {} } }
     hide_const("Rails")
