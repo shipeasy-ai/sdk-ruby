@@ -150,6 +150,8 @@ browser's error to this server exception — no code needed.
 ```erb
 <%= i18n_head_tags %>
 <h1><%= i18n_t("hero.title", name: current_user.name) %></h1>
+<%# plurals: count picks q.count.one/.few/.many/.other, or an ICU block %>
+<p><%= i18n_t("q.count", count: @questions.size) %></p>
 ```
 
 Anywhere (Rails or not): `<%= Shipeasy.i18n_script_tag %>` emits the loader tag
