@@ -16,6 +16,7 @@ profiles are now cached in process for `label_file_cache_ttl`, so a plain-Ruby
 caller does not refetch the profile on every call.
 
 ## 4.8.1 (2026-12-12)
+## 4.9.1 (2026-12-12)
 
 ### `i18n_head_tags(profile:)` loads the profile it inlines (shipeasy ops #740)
 
@@ -24,6 +25,7 @@ the loader `<script>` still carried `config.profile`, so the loader replaced
 the inlined per-user language with the default one. The view helper
 `i18n_script_tag` now takes `profile:` (default `config.profile`) and
 `i18n_head_tags` forwards it, so both halves name the same profile.
+
 ## 4.9.0 (2026-12-12)
 
 ### Plural forms in `i18n_t` (shipeasy ops #744)
