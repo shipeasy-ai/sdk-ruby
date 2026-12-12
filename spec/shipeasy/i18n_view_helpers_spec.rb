@@ -52,6 +52,11 @@ RSpec.describe "Shipeasy::I18n::ViewHelpers tag rendering", if: action_view_avai
       expect(tag).to include('data-profile="en:prod"')
     end
 
+    it "takes a per-call profile over config.profile" do
+      expect(helper.i18n_script_tag(profile: "ru:prod").to_s)
+        .to include('data-profile="ru:prod"')
+    end
+
     it "opts into hide-until-ready only when asked" do
       expect(helper.i18n_script_tag.to_s).not_to include("data-hide-until-ready")
       expect(helper.i18n_script_tag(hide_until_ready: true).to_s)
@@ -75,6 +80,24 @@ RSpec.describe "Shipeasy::I18n::ViewHelpers tag rendering", if: action_view_avai
       # Every <script> opened is closed: equal counts, and nothing self-closes.
       expect(head.scan("<script").length).to eq(head.scan("</script>").length)
       expect(head).not_to include("/>")
+    end
+
+    # shipeasy #740: the inline data and the loader must name the same profile,
+    # or the loader swaps the inlined per-user language for config.profile.
+    it "forwards profile: to the loader tag as well as the inline data" do
+      fetcher_profiles = []
+      allow_any_instance_of(Shipeasy::I18n::LabelFetcher).to receive(:fetch) do |_, profile:|
+        fetcher_profiles << profile
+        { "strings" => {} }
+      end
+      head = helper.i18n_head_tags(profile: "ru:prod").to_s
+      expect(fetcher_profiles).to eq(["ru:prod"])
+      expect(head).to include('data-profile="ru:prod"')
+      expect(head).not_to include('data-profile="en:prod"')
+    end
+
+    it "falls back to config.profile on both halves when no profile is given" do
+      expect(helper.i18n_head_tags.to_s).to include('data-profile="en:prod"')
     end
   end
 

@@ -6,7 +6,10 @@ module Shipeasy
       def i18n_head_tags(profile: nil)
         safe_join([
           i18n_inline_data(profile: profile),
-          i18n_script_tag,
+          # Same profile on both halves: the loader re-fetches whatever its
+          # data-profile names, so a loader left on config.profile would
+          # replace the inlined per-user language with the default one.
+          i18n_script_tag(profile: profile),
         ], "\n")
       end
 
@@ -21,12 +24,12 @@ module Shipeasy
         content_tag(:script, json_content.html_safe, id: "i18n-data", type: "application/json")
       end
 
-      def i18n_script_tag(hide_until_ready: false)
+      def i18n_script_tag(hide_until_ready: false, profile: nil)
         config = Shipeasy.config
         attrs  = {
           src: config.loader_url,
           "data-key":     config.public_key,
-          "data-profile": config.profile,
+          "data-profile": profile || config.profile,
           async: true,
         }
         attrs[:"data-hide-until-ready"] = "true" if hide_until_ready
