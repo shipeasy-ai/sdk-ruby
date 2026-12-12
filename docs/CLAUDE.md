@@ -51,7 +51,7 @@ The runtime index. Keep it valid JSON and in sync with the files on disk:
   advanced`. Don't rename keys; the SDK may add extra ones.
 - `snippets` — nested `{ group: { leaf: path } }`. Current groups: `release`
   (flags/configs/killswitches/experiments), `metrics` (track), `i18n`
-  (setup/render), `ops` (see). Adding a snippet = add the file **and** its
+  (setup/render/format), `ops` (see). Adding a snippet = add the file **and** its
   manifest entry.
 
 ### `pages/`

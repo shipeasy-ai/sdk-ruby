@@ -1,37 +1,34 @@
 # Changelog
 
+## 4.11.0 (2026-12-12)
+
+### `Shipeasy::I18n.format` — dates, numbers, money and lists in the profile's locale (shipeasy ops #747)
+
+Server-written copy (emails, SMS, PDFs, notifications) had no way to format
+values in the profile's locale. `Shipeasy::I18n.format.date / time / number /
+currency / list / relative(value, profile:, **opts)` is the Ruby counterpart of
+`i18n.format` in the TypeScript SDK, with the same defaults (numeric date, hour
+and minute, up to 3 fraction digits, conjunction lists, `numeric: :auto`
+relative time), so server and browser render the same strings. The locale is
+the profile name's head (`ru:prod` → `ru`). Locale data is CLDR via the new
+runtime dependency `twitter_cldr`, loaded on the first call.
+
 ## 4.10.0 (2026-12-12)
 
-### `i18n_locale` and locale-bound formatters (shipeasy ops #743 / #744 / #740 parity)
+### `Shipeasy::I18n.t` translates outside views, with a fallback (shipeasy ops #747)
 
-Copy rendered in Russian now comes with Russian dates, numbers and lists. Two
-new view helpers do this, and matching module functions work outside Rails:
+`i18n_t` existed only as a view helper, so mailers, jobs and services had to
+include `Shipeasy::I18n::ViewHelpers` to translate, and a missing key rendered
+the key itself. `Shipeasy::I18n.t(key, fallback = nil, variables = {}, profile:)`
+works anywhere, Rails or not, with the same arguments as `i18n.t()` in the
+TypeScript SDK. A missing key, or a profile that can't be fetched, returns the
+fallback rendered with the same variables and plural rules. Variables take
+keywords or a hash, and a numeric `count` selects a plural form as in 4.9.0.
+`i18n_t` now resolves through the same code. Without `Rails.cache`, fetched
+profiles are now cached in process for `label_file_cache_ttl`, so a plain-Ruby
+caller does not refetch the profile on every call.
 
-- `i18n_locale(profile: nil)` / `Shipeasy::I18n.locale(profile: nil)` returns
-  the BCP 47 locale the profile renders in. That is the published blob's
-  `locale`, else the profile's language (`ru` for `ru:prod`), else `"en"`.
-- `i18n_format(profile: nil)` / `Shipeasy::I18n.format(profile: nil)` returns a
-  `Shipeasy::I18n::Formatter` bound to that locale, with `date`, `time`,
-  `number`, `currency(value, code)`, `list` and `relative`. It mirrors
-  `i18n.format` in sdk-ts 9.7.0 and uses the same defaults: a short date, hour
-  and minute, at most 3 fraction digits, `"a, b, and c"`, and
-  `numeric: :auto` relative time ("yesterday"). With a date, `relative` picks
-  the unit from the distance to `now:`.
-
-Ruby has no `Intl`, so the locale data comes from `::I18n` (rails-i18n or your
-app's locale files) for that exact locale. Built-in tables cover list words,
-relative-time phrasing for 12 languages, and currency symbols. Anything else
-gets locale-neutral output. The formatters never raise: a bad date renders
-`Invalid Date` and a bad number renders `NaN`. Additive.
-
-### Strings are cached in-process outside Rails
-
-Without `Rails.cache` (Sinatra, plain Rack, background jobs) the label fetcher
-had no cache, so every `i18n_t` and `Shipeasy::I18n.locale` call made its own
-HTTP request. It now keeps a process-wide copy per key and profile for
-`label_file_cache_ttl` seconds. A failed fetch is not cached, and
-`Shipeasy.reset_config!` clears it. Rails apps still use `Rails.cache`.
-
+## 4.8.1 (2026-12-12)
 ## 4.9.1 (2026-12-12)
 
 ### `i18n_head_tags(profile:)` loads the profile it inlines (shipeasy ops #740)

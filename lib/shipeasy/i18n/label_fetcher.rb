@@ -36,33 +36,33 @@ module Shipeasy
 
       private
 
-      # Outside Rails (Sinatra, Rack, jobs) there is no Rails.cache, and every
-      # i18n_t / Shipeasy::I18n.locale call used to make its own HTTP request.
-      # This process-wide store is the fallback: same key and TTL, and a failed
-      # fetch (nil) is never stored, so the next call retries.
-      LOCAL_CACHE = {}
-      LOCAL_CACHE_LOCK = Mutex.new
-
-      def self.clear_cache!
-        LOCAL_CACHE_LOCK.synchronize { LOCAL_CACHE.clear }
-      end
-
       def cache_fetch(key, ttl, &block)
         if defined?(::Rails) && ::Rails.respond_to?(:cache) && ::Rails.cache
-          return ::Rails.cache.fetch(key, expires_in: ttl.seconds, &block)
+          ::Rails.cache.fetch(key, expires_in: ttl.seconds, &block)
+        else
+          self.class.memory_fetch(key, ttl, &block)
         end
+      end
 
+      MEMORY_CACHE = {}
+      MEMORY_LOCK  = Mutex.new
+
+      # Without Rails.cache (plain Ruby, Sinatra, scripts) `Shipeasy::I18n.t`
+      # would otherwise refetch the profile on every call. Keep each profile
+      # in process for the same TTL. A failed fetch raises past this and is
+      # not cached, so the next call retries.
+      def self.memory_fetch(key, ttl)
         now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-        hit = LOCAL_CACHE_LOCK.synchronize { LOCAL_CACHE[key] }
-        return hit[:value] if hit && hit[:expires_at] > now
+        hit = MEMORY_LOCK.synchronize { MEMORY_CACHE[key] }
+        return hit[1] if hit && hit[0] > now
 
-        value = block.call
-        unless value.nil? || ttl.to_f <= 0
-          LOCAL_CACHE_LOCK.synchronize do
-            LOCAL_CACHE[key] = { value: value, expires_at: now + ttl.to_f }
-          end
-        end
+        value = yield
+        MEMORY_LOCK.synchronize { MEMORY_CACHE[key] = [now + ttl.to_f, value] }
         value
+      end
+
+      def self.clear_memory_cache!
+        MEMORY_LOCK.synchronize { MEMORY_CACHE.clear }
       end
 
       def http_get_json(url, headers = {})

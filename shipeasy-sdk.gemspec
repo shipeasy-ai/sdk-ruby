@@ -4,7 +4,7 @@ Gem::Specification.new do |spec|
   spec.name        = "shipeasy-sdk"
   spec.version     = Shipeasy::SDK::VERSION
   spec.summary     = "Shipeasy feature gates, runtime configs, experiments, metrics, and i18n helpers — Ruby gem."
-  spec.description = "Server SDK for Shipeasy. Polls /sdk/flags and /sdk/experiments, evaluates gates and experiments locally, forwards exposures + metrics to /collect, and (when loaded inside Rails) auto-mounts i18n_head_tags / i18n_inline_data / i18n_script_tag / i18n_t / i18n_locale / i18n_format view helpers for the Shipeasy string-manager CDN."
+  spec.description = "Server SDK for Shipeasy. Polls /sdk/flags and /sdk/experiments, evaluates gates and experiments locally, forwards exposures + metrics to /collect, and (when loaded inside Rails) auto-mounts i18n_head_tags / i18n_inline_data / i18n_script_tag / i18n_t view helpers for the Shipeasy string-manager CDN."
   spec.authors     = ["Shipeasy, Inc."]
   spec.email       = ["sdk@shipeasy.ai"]
   spec.homepage    = "https://shipeasy.ai"
@@ -42,6 +42,11 @@ Gem::Specification.new do |spec|
   #   shipeasy-skill install  →  .claude/skills/shipeasy-ruby/SKILL.md
   spec.bindir      = "bin"
   spec.executables = ["shipeasy-skill"]
+
+  # CLDR locale data (month names, relative-time phrases, currency and list
+  # patterns) for Shipeasy::I18n.format — Ruby has no Intl/ICU. Required lazily
+  # on the first format call, so it costs nothing at boot.
+  spec.add_dependency "twitter_cldr", "~> 6.12"
 
   spec.add_development_dependency "rspec",   "~> 3.13"
   spec.add_development_dependency "rake",    "~> 13.0"
