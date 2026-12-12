@@ -1,5 +1,21 @@
 # Changelog
 
+## 4.10.0 (2026-12-12)
+
+### `Shipeasy::I18n.t` translates outside views, with a fallback (shipeasy ops #747)
+
+`i18n_t` existed only as a view helper, so mailers, jobs and services had to
+include `Shipeasy::I18n::ViewHelpers` to translate, and a missing key rendered
+the key itself. `Shipeasy::I18n.t(key, fallback = nil, variables = {}, profile:)`
+works anywhere, Rails or not, with the same arguments as `i18n.t()` in the
+TypeScript SDK. A missing key, or a profile that can't be fetched, returns the
+fallback rendered with the same variables and plural rules. Variables take
+keywords or a hash, and a numeric `count` selects a plural form as in 4.9.0.
+`i18n_t` now resolves through the same code. Without `Rails.cache`, fetched
+profiles are now cached in process for `label_file_cache_ttl`, so a plain-Ruby
+caller does not refetch the profile on every call.
+
+## 4.8.1 (2026-12-12)
 ## 4.9.1 (2026-12-12)
 
 ### `i18n_head_tags(profile:)` loads the profile it inlines (shipeasy ops #740)

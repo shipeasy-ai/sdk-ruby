@@ -37,11 +37,32 @@ module Shipeasy
       private
 
       def cache_fetch(key, ttl, &block)
-        if defined?(::Rails) && ::Rails.cache
+        if defined?(::Rails) && ::Rails.respond_to?(:cache) && ::Rails.cache
           ::Rails.cache.fetch(key, expires_in: ttl.seconds, &block)
         else
-          block.call
+          self.class.memory_fetch(key, ttl, &block)
         end
+      end
+
+      MEMORY_CACHE = {}
+      MEMORY_LOCK  = Mutex.new
+
+      # Without Rails.cache (plain Ruby, Sinatra, scripts) `Shipeasy::I18n.t`
+      # would otherwise refetch the profile on every call. Keep each profile
+      # in process for the same TTL. A failed fetch raises past this and is
+      # not cached, so the next call retries.
+      def self.memory_fetch(key, ttl)
+        now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+        hit = MEMORY_LOCK.synchronize { MEMORY_CACHE[key] }
+        return hit[1] if hit && hit[0] > now
+
+        value = yield
+        MEMORY_LOCK.synchronize { MEMORY_CACHE[key] = [now + ttl.to_f, value] }
+        value
+      end
+
+      def self.clear_memory_cache!
+        MEMORY_LOCK.synchronize { MEMORY_CACHE.clear }
       end
 
       def http_get_json(url, headers = {})

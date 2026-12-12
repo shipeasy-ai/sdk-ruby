@@ -425,6 +425,7 @@ module Shipeasy
 
     # Reset the config back to defaults — primarily for tests.
     def reset_config!
+      Shipeasy::I18n::LabelFetcher.clear_memory_cache! if defined?(Shipeasy::I18n::LabelFetcher)
       # Reap the fire-and-forget boot thread first: it holds its own engine
       # reference, so left alive it can call init/init_once during the NEXT
       # test example and trip any_instance expectations armed there.
