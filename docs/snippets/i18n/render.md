@@ -1,4 +1,12 @@
-Render a translated label in a Rails view with the `i18n_t` helper.
+Render a translated label in a Rails view. Rails' own `t` reads the published
+profile for `I18n.locale` first, then `config/locales/*.yml` (automatic once
+`c.public_key` is set):
+
+```erb
+<h1><%= t(".title", name: current_user.name) %></h1>
+```
+
+Or with the `i18n_t` helper, which reads only the configured profile:
 
 > Assumes `Shipeasy.configure` ran at startup — see Installation.
 

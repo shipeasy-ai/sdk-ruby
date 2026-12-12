@@ -147,7 +147,14 @@ browser's error to this server exception — no code needed.
 
 ## i18n (Rails)
 
+Rails' own `t` / `I18n.t` (lazy lookups, model names, validation messages)
+read Shipeasy first, then `config/locales/*.yml` — installed automatically once
+`c.public_key` is set; `c.i18n_backend = false` opts out. `I18n.locale` picks the
+profile `<locale>:<env>` (env from `config.profile`, else `prod`); `{{var}}` reads
+as `%{var}`. Keep using `t` — no call-site rewrite to `i18n_t` needed.
+
 ```erb
+<h1><%= t(".title", name: current_user.name) %></h1>
 <%= i18n_head_tags %>
 <h1><%= i18n_t("hero.title", name: current_user.name) %></h1>
 <%# plurals: count picks q.count.one/.few/.many/.other, or an ICU block %>

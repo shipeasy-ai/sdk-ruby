@@ -69,6 +69,7 @@ Set any of these in the `configure` block:
 | `log_level` | `:warn` | SDK diagnostic verbosity — one of `:silent`, `:error`, `:warn`, `:info`, `:debug`. See below. |
 | `public_key` | (none) | Public client key — for the i18n view helpers and the SSR loader / devtools tags only. |
 | `profile` | `"default"` | i18n locale profile read by the view helpers and the SSR tags. |
+| `i18n_backend` | `true` | Rails only: with `public_key` set, Rails `t` / `I18n.t` read the published profile for `I18n.locale` before `config/locales/*.yml`. `false` leaves Rails I18n untouched. See [i18n](i18n.md). |
 | `project_id` | (none) | Your project id (`proj_…`) — read by `Shipeasy.devtools_script_tag`. See [advanced](advanced.md). |
 
 ## Fail-safe reads & the `log_level` option
