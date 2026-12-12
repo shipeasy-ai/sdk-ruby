@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.8.1 (2026-12-12)
+
+### `i18n_head_tags(profile:)` loads the profile it inlines (shipeasy ops #740)
+
+`i18n_head_tags(profile:)` passed the profile only to the inline label data;
+the loader `<script>` still carried `config.profile`, so the loader replaced
+the inlined per-user language with the default one. The view helper
+`i18n_script_tag` now takes `profile:` (default `config.profile`) and
+`i18n_head_tags` forwards it, so both halves name the same profile.
+
 ## 4.8.0 (2026-11-21)
 
 ### Overrides reach APIs on sibling subdomains (shipeasy ops #714)
