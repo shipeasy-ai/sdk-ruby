@@ -154,6 +154,13 @@ browser's error to this server exception — no code needed.
 <p><%= i18n_t("q.count", count: @questions.size) %></p>
 ```
 
+Outside views (mailers, jobs, services — Rails optional), with the JS SDK's
+`(key, fallback, vars)` shape; a missing key returns the fallback:
+
+```ruby
+Shipeasy::I18n.t("email.welcome.subject", "Welcome, {{name}}", name: user.name, profile: "ru:prod")
+```
+
 Anywhere (Rails or not): `<%= Shipeasy.i18n_script_tag %>` emits the loader tag
 (public client key). Every argument is optional — key, profile and CDN base come
 from `configure`; pass one only to override it for that tag.

@@ -1,4 +1,4 @@
-require_relative "plurals"
+require_relative "translate"
 
 module Shipeasy
   module I18n
@@ -46,23 +46,9 @@ module Shipeasy
       # raise ArgumentError (unknown keyword) because only `profile:` was declared.
       def i18n_t(key, variables = {}, profile: nil, **keyword_variables)
         variables = variables.merge(keyword_variables) unless keyword_variables.empty?
-        config = Shipeasy.config
-        # render_keys_only (default: env==test): return the key verbatim,
-        # skipping value resolution + interpolation so tests assert stable data.
-        return key if config.render_keys_only?
-
-        label_file = Shipeasy::I18n::LabelFetcher.new.fetch(
-          profile: profile || config.profile,
-        )
-        return key unless label_file && label_file["strings"]
-
-        strings = label_file["strings"]
-        locale  = label_file["locale"] || (profile || config.profile).to_s.split(":").first
-        # Plurals: a numeric `count` tries key.<category>, key.other, then key.
-        found = Shipeasy::I18n::Plurals.candidate_keys(key, variables, locale).find { |k| strings[k] }
-        value = found ? strings[found] : key
-        variables.each { |k, v| value = value.gsub("{{#{k}}}", v.to_s) }
-        Shipeasy::I18n::Plurals.format(value, variables, locale)
+        # Same resolution as the module-level Shipeasy::I18n.t (translate.rb),
+        # minus the fallback: a missing key renders the key.
+        Shipeasy::I18n.translate(key, nil, variables, profile)
       end
     end
   end
