@@ -25,7 +25,8 @@ gem install shipeasy-sdk
 
 The gem is pure Ruby (no native extensions) and runs on Ruby 3.0+. Rails is
 **optional** — when Rails is loaded the gem auto-mounts a Railtie that registers
-the i18n view helpers and the anon-id Rack middleware. Outside Rails (Sinatra /
+the i18n view helpers and the anon-id Rack middleware, and (once `c.public_key`
+is set) puts the published strings in front of Rails' `I18n` backend. Outside Rails (Sinatra /
 Hanami / scripts) it pulls in no web framework.
 
 ### Optional: OpenFeature
@@ -178,7 +179,8 @@ flags.get_flag("new_checkout")               # NO user arg — bound at construc
 
 The Railtie mounts the i18n view helpers and `Shipeasy::SDK::RackMiddleware`
 (which mints the shared `__se_anon_id` cookie for anonymous bucketing) with no
-extra wiring. In a Rails view:
+extra wiring, and makes Rails' `t` read the published strings before
+`config/locales/*.yml` (see [i18n](i18n.md)). In a Rails view:
 
 ```erb
 <%= i18n_head_tags %>

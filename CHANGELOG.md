@@ -22,6 +22,31 @@
   but now reports through `see()` ("i18n strings" → "render the fallback copy")
   with the `profile`, `http_status` and `error` class, and logs outside Rails
   too. A missing `public_key` is caught before any request is made.
+## 4.13.0 (2026-12-12)
+
+### Rails `t` / `I18n.t` read the published Shipeasy strings
+
+Rails apps had to rewrite every `t(...)` into `i18n_t(...)` to get Shipeasy
+copy, and model names, validation messages and mailer subjects never saw it.
+The Railtie now puts `Shipeasy::I18n::Backend` in front of the app's
+`I18n.backend` once `c.public_key` is set: the published profile answers first
+and anything it doesn't hold falls through to `config/locales/*.yml`.
+`I18n.locale` picks the profile `<locale>:<env>` (env from `config.profile`,
+else `prod`), Shipeasy `{{var}}` reads as Rails `%{var}`, plurals use the gem's
+CLDR rules, and each locale is fetched once per `label_file_cache_ttl`. Under
+`render_keys_only` nothing is fetched and a key no backend holds renders as
+the key. Opt out with `c.i18n_backend = false`.
+
+## 4.12.0 (2026-12-12)
+
+### `Shipeasy::I18n.locale` / `i18n_locale` (shipeasy ops #743 parity)
+
+`i18n.locale` in the TypeScript SDK had no Ruby counterpart, so code that
+hands the locale to another library (`I18n.l`, a PDF renderer, `<html lang>`)
+had to parse the profile name itself. `Shipeasy::I18n.locale(profile: nil)`
+and the `i18n_locale(profile: nil)` view helper return the BCP 47 locale the
+profile renders in (`ru` for `ru:prod`, `pt-BR` for `pt-BR:prod`), or `en`
+when the profile names none. Same rule `t` and `format` use. Additive.
 
 ## 4.11.0 (2026-12-12)
 
@@ -51,7 +76,6 @@ keywords or a hash, and a numeric `count` selects a plural form as in 4.9.0.
 profiles are now cached in process for `label_file_cache_ttl`, so a plain-Ruby
 caller does not refetch the profile on every call.
 
-## 4.8.1 (2026-12-12)
 ## 4.9.1 (2026-12-12)
 
 ### `i18n_head_tags(profile:)` loads the profile it inlines (shipeasy ops #740)

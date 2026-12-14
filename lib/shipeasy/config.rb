@@ -108,6 +108,13 @@ module Shipeasy
     # SHIPEASY_ENV / APP_ENV), off otherwise. Set true/false to override.
     attr_accessor :render_keys_only
 
+    # Rails only: when true (default) and `public_key` is set, the Railtie puts
+    # the published strings in front of the app's `I18n.backend`, so `t`,
+    # `I18n.t`, model/attribute names and validation messages read Shipeasy
+    # first and fall through to `config/locales/*.yml`. Set false to leave
+    # Rails' I18n alone.
+    attr_accessor :i18n_backend
+
     def initialize
       @base_url             = "https://api.shipeasy.ai"
       @attributes           = nil
@@ -136,6 +143,7 @@ module Shipeasy
       @http_timeout         = 1
       # nil ⇒ env-derived (on under RAILS_ENV/…=="test"); true/false overrides.
       @render_keys_only     = nil
+      @i18n_backend         = true
     end
 
     # Resolve the effective render_keys_only decision: an explicit true/false set
@@ -445,6 +453,7 @@ module Shipeasy
     def reset_config!
       Shipeasy::I18n::LabelFetcher.clear_memory_cache! if defined?(Shipeasy::I18n::LabelFetcher)
       Shipeasy::I18n::LabelFetcher.clear_overrides if defined?(Shipeasy::I18n::LabelFetcher)
+      Shipeasy::I18n::RemoteBackend.clear_cache! if defined?(Shipeasy::I18n::RemoteBackend)
       # Reap the fire-and-forget boot thread first: it holds its own engine
       # reference, so left alive it can call init/init_once during the NEXT
       # test example and trip any_instance expectations armed there.

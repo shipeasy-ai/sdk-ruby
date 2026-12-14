@@ -41,6 +41,13 @@ module Shipeasy
         content_tag(:script, "", attrs)
       end
 
+      # The profile's BCP 47 locale (`"ru"` for `ru:prod`) — see
+      # Shipeasy::I18n.locale. For `<html lang>` and for libraries that format
+      # in a locale of their own.
+      def i18n_locale(profile: nil)
+        Shipeasy::I18n.locale(profile: profile)
+      end
+
       # Variables may be a positional hash or bare keywords
       # (`i18n_t("q.count", count: 5)`); on Ruby 3 the keyword form used to
       # raise ArgumentError (unknown keyword) because only `profile:` was declared.
