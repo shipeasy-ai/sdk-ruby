@@ -1,5 +1,6 @@
 require "i18n"
 require_relative "plurals"
+require_relative "message"
 require_relative "label_fetcher"
 
 module Shipeasy
@@ -126,9 +127,12 @@ module Shipeasy
         entry.key?(key) ? entry[key] : entry[:other]
       end
 
-      # ICU `{count, plural, …}` blocks, then Rails' own `%{var}` interpolation.
+      # ICU arguments (`{name}`, `{n, number}`, `{d, date}`, plural,
+      # selectordinal, select — Shipeasy::I18n::Message, the renderer `t` and
+      # the browser use), then Rails' own `%{var}` interpolation, which the
+      # first pass leaves alone.
       def interpolate(locale, subject, values = ::I18n::EMPTY_HASH)
-        subject = Plurals.format(subject, values, locale.to_s) if subject.is_a?(String)
+        subject = Message.format(subject, values, locale.to_s, rails: true) if subject.is_a?(String)
         super
       end
 

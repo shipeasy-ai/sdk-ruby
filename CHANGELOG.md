@@ -1,5 +1,27 @@
 # Changelog
 
+## 4.14.0 (2026-12-13)
+
+### ICU message formatting, identical to the browser
+
+`t`, `i18n_t` and the Rails backend only expanded `{count, plural, …}` blocks
+(plus `{{var}}`), so a string using any other ICU argument rendered differently
+on the server than in the browser. Values and fallbacks now go through
+`Shipeasy::I18n::Message`, the same ICU subset and output as sdk-ts `i18n.t()`
+and the CDN loader: `{name}`, `{n, number}` (`integer` / `percent`),
+`{d, date}` / `{d, time}` (`short` … `full`), `plural` with `offset:k` and
+`=N`, `selectordinal` (a CLDR ordinal table next to the cardinal one), and
+`select`; `#` is the locale-formatted number of the innermost plural. It is
+checked against the platform's 64 golden vectors
+(`spec/fixtures/i18n-message-vectors.json`, vendored byte-for-byte).
+
+Behaviour changes: a `{{var}}` whose variable is `nil` or absent now stays
+verbatim (it used to become an empty string when `nil`), `{name}` is now
+interpolated, a numeric string counts as a number in `plural`, and a broken
+block renders as its source text. Numbers and dates use
+`Shipeasy::I18n.format`; no new dependency. The cardinal rules for Hebrew
+(`two`) and Danish (fractions) now match CLDR.
+
 ## 4.13.0 (2026-12-12)
 
 ### Rails `t` / `I18n.t` read the published Shipeasy strings

@@ -1,4 +1,5 @@
 require_relative "plurals"
+require_relative "message"
 require_relative "label_fetcher"
 
 module Shipeasy
@@ -15,8 +16,10 @@ module Shipeasy
     # - A missing key (or an unreachable profile) returns `fallback`, rendered
     #   with the same variables and plural rules; with no fallback, the key.
     # - Variables may be a positional hash or bare keywords; a numeric `count`
-    #   picks a plural form (key.<category> → key.other → key) and expands ICU
-    #   `{count, plural, …}` blocks.
+    #   picks a plural form (key.<category> → key.other → key).
+    # - Values and fallbacks are ICU messages (Shipeasy::I18n::Message):
+    #   `{name}`, `{n, number}`, `{d, date}`, `plural`, `selectordinal`,
+    #   `select`, rendered in the profile's locale.
     # - `profile:` defaults to `config.profile`.
     # - With `render_keys_only` (default under the test env) it returns the key.
     #
@@ -42,12 +45,11 @@ module Shipeasy
       locale = (label_file.is_a?(Hash) && label_file["locale"]) || profile.to_s.split(":").first
 
       found = strings && Plurals.candidate_keys(key, variables, locale).find { |k| strings[k] }
-      value = if found then strings[found]
+      value = if found then strings[found].to_s
               elsif fallback then fallback.to_s
               else key
               end
-      variables.each { |k, v| value = value.gsub("{{#{k}}}", v.to_s) }
-      Plurals.format(value, variables, locale)
+      Message.format(value, variables, locale)
     end
   end
 end

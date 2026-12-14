@@ -98,6 +98,21 @@ RSpec.describe Shipeasy::I18n::Backend do
     expect(::I18n.t(:files, count: 2)).to eq("2 files")
   end
 
+  it "renders ICU select, selectordinal and numbers alongside Rails' %{var}" do
+    publish("en:prod" => {
+      "reply" => "{g, select, female {She} other {They}} replied to %{name}",
+      "place" => "{{name}} came {n, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}",
+      "files" => "{count, plural, one {{{count}} file} other {# files}} for {{name}}",
+      "total" => "{n, number} users",
+    })
+    install
+    expect(::I18n.t(:reply, g: "female", name: "Ann")).to eq("She replied to Ann")
+    expect(::I18n.t(:place, n: 3, name: "Ann")).to eq("Ann came 3rd")
+    expect(::I18n.t(:files, count: 1, name: "Ann")).to eq("1 file for Ann")
+    expect(::I18n.t(:files, count: 1200, name: "Ann")).to eq("1,200 files for Ann")
+    expect(::I18n.t(:total, n: 1234567)).to eq("1,234,567 users")
+  end
+
   it "merges namespace lookups across both halves" do
     publish("en:prod" => { "errors.messages.taken" => "is already used" })
     install

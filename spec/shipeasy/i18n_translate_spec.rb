@@ -62,6 +62,42 @@ RSpec.describe "Shipeasy::I18n.t" do
     expect(fetcher).to have_received(:fetch).with(profile: "ru:prod")
   end
 
+  it "renders ICU select in values and fallbacks" do
+    stub_labels("locale" => "en", "strings" => { "reply" => "{g, select, female {She} male {He} other {They}} replied" })
+    expect(Shipeasy::I18n.t("reply", "x", g: "female")).to eq("She replied")
+    expect(Shipeasy::I18n.t("reply", "x", g: :robot)).to eq("They replied")
+    expect(Shipeasy::I18n.t("absent", "{tier, select, 1 {Gold} other {Basic}}", tier: 1)).to eq("Gold")
+    expect(Shipeasy::I18n.t("reply", "x")).to eq("{g, select, female {She} male {He} other {They}} replied")
+  end
+
+  it "renders ICU dates in the profile's locale" do
+    stub_labels(->(profile) { { "locale" => profile.split(":").first, "strings" => { "due" => "Due {d, date}" } } })
+    due = Time.utc(2026, 3, 5, 12)
+    expect(Shipeasy::I18n.t("due", d: due, profile: "ru:prod")).to eq("Due 05.03.2026")
+    expect(Shipeasy::I18n.t("due", d: Date.new(2026, 3, 5), profile: "de:prod")).to eq("Due 5.3.2026")
+    expect(Shipeasy::I18n.t("due", d: "2026-03-05T12:00:00Z", profile: "en:prod")).to eq("Due 3/5/2026")
+    expect(Shipeasy::I18n.t("due", d: due.to_f * 1000, profile: "en:prod")).to eq("Due 3/5/2026")
+    expect(Shipeasy::I18n.t("absent", "On {d, date, long}", d: due, profile: "en:prod")).to eq("On March 5, 2026")
+    expect(Shipeasy::I18n.t("due", d: "soon", profile: "en:prod")).to eq("Due {d, date}")
+  end
+
+  it "renders numbers, ordinals and simple arguments" do
+    stub_labels("locale" => "en", "strings" => {
+      "place" => "You finished {n, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}",
+      "users" => "{n, number} users, {p, number, percent} active",
+    })
+    expect(Shipeasy::I18n.t("place", n: 22)).to eq("You finished 22nd")
+    expect(Shipeasy::I18n.t("users", n: 1234, p: 0.5)).to eq("1,234 users, 50% active")
+    expect(Shipeasy::I18n.t("absent", "Hi {name}, {{name}}", name: "Ann")).to eq("Hi Ann, Ann")
+    expect(Shipeasy::I18n.t("absent", "Hi {name}", name: "{other}", other: "no")).to eq("Hi {other}")
+  end
+
+  it "leaves a missing variable verbatim" do
+    stub_labels("locale" => "en", "strings" => {})
+    expect(Shipeasy::I18n.t("absent", "Hello {{name}}")).to eq("Hello {{name}}")
+    expect(Shipeasy::I18n.t("absent", "Hello {{name}}", name: nil)).to eq("Hello {{name}}")
+  end
+
   it "returns the key under render_keys_only" do
     Shipeasy.configure { |c| c.render_keys_only = true }
     expect(Shipeasy::I18n.t("mail.hi", "Hello")).to eq("mail.hi")

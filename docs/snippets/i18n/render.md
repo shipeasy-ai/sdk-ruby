@@ -22,4 +22,9 @@ Or with the `i18n_t` helper, which reads only the configured profile:
 <%# plurals: a numeric count picks q.count.one / .few / .many / .other
       for the profile locale, or an ICU {count, plural, …} block in the value %>
 <p><%= i18n_t("q.count", count: @questions.size) %></p>
+
+<%# values are ICU messages: {name}, {n, number}, {d, date}, plural,
+      selectordinal and select, rendered in the profile locale %>
+<p><%= i18n_t("reply", gender: @author.gender) %></p>   <%# "{gender, select, female {She} other {They}} replied" %>
+<p><%= i18n_t("due", d: @task.due_at) %></p>            <%# "Due {d, date}" → "Due 05.03.2026" in ru %>
 ```

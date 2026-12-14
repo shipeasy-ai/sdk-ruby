@@ -168,6 +168,19 @@ Outside views (mailers, jobs, services — Rails optional), with the JS SDK's
 Shipeasy::I18n.t("email.welcome.subject", "Welcome, {{name}}", name: user.name, profile: "ru:prod")
 ```
 
+Values and fallbacks are ICU messages, rendered the same as the JS SDK and the
+CDN loader: `{{name}}` / `{name}`, `{n, number}` (`integer`, `percent`),
+`{d, date}` / `{d, time}` (`short` … `full`; a `Time`, `Date`, epoch ms or ISO
+string), `{n, plural, offset:1 =0 {…} one {# …} other {# …}}`,
+`{n, selectordinal, one {#st} two {#nd} few {#rd} other {#th}}`,
+`{g, select, female {…} other {…}}`. A missing variable or a broken block
+renders as its source text; it never raises. No apostrophe quoting.
+
+```ruby
+Shipeasy::I18n.t("reply", "{g, select, female {She} other {They}} replied", g: user.gender)
+Shipeasy::I18n.t("due", "Due {d, date}", d: task.due_at, profile: "ru:prod") # "Due 05.03.2026"
+```
+
 Dates, numbers, money and lists in the profile's locale (same strings as the JS
 SDK's `i18n.format`; Rails optional):
 
