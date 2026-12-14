@@ -263,10 +263,14 @@ module Shipeasy
     #   flags:       { name => bool }              forced get_flag results
     #   configs:     { name => value }             forced get_config results
     #   experiments: { name => [group, params] }   forced enrolments
+    #   strings:     { profile => { key => value } }  i18n strings served for
+    #                that profile instead of the CDN (see override_strings)
     #   attributes:  same transform as configure (default identity)
-    def configure_for_testing(flags: nil, configs: nil, experiments: nil, attributes: nil)
+    def configure_for_testing(flags: nil, configs: nil, experiments: nil, strings: nil, attributes: nil)
       engine = Engine.for_testing
       apply_overrides(engine, flags, configs, experiments)
+      Shipeasy::I18n::LabelFetcher.clear_overrides
+      (strings || {}).each { |profile, table| override_strings(profile, table) }
       install_global_engine(engine, attributes)
     end
 
@@ -312,10 +316,24 @@ module Shipeasy
       nil
     end
 
+    # Serve i18n strings for a profile from memory instead of the CDN, so a
+    # test can check a translated render (`Shipeasy::I18n.t`, `i18n_t`,
+    # `i18n_inline_data`) with no network and no fetcher patch:
+    #
+    #   Shipeasy.override_strings("ru:prod", "email.subject" => "Привет")
+    #
+    # Merges into the profile's existing test strings. A profile with test
+    # strings renders them even under `render_keys_only`. Needs no configure
+    # call; cleared by clear_overrides and by configure_for_testing.
+    def override_strings(profile, strings)
+      Shipeasy::I18n::LabelFetcher.override_strings(profile, strings)
+    end
+
     # Drop EVERY override — including the seed from configure_for_testing (test
-    # mode has no blob beneath); under configure_for_offline it reverts to the
-    # snapshot.
+    # mode has no blob beneath) and test i18n strings; under
+    # configure_for_offline it reverts to the snapshot.
     def clear_overrides
+      Shipeasy::I18n::LabelFetcher.clear_overrides
       require_engine("clear_overrides").clear_overrides
       nil
     end
@@ -434,6 +452,7 @@ module Shipeasy
     # Reset the config back to defaults — primarily for tests.
     def reset_config!
       Shipeasy::I18n::LabelFetcher.clear_memory_cache! if defined?(Shipeasy::I18n::LabelFetcher)
+      Shipeasy::I18n::LabelFetcher.clear_overrides if defined?(Shipeasy::I18n::LabelFetcher)
       Shipeasy::I18n::RemoteBackend.clear_cache! if defined?(Shipeasy::I18n::RemoteBackend)
       # Reap the fire-and-forget boot thread first: it holds its own engine
       # reference, so left alive it can call init/init_once during the NEXT

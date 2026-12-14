@@ -1,5 +1,27 @@
 # Changelog
 
+## 4.12.0 (2026-12-12)
+
+### i18n: Intl date options, test strings, and reported fetch failures (shipeasy ops #749)
+
+- **`Shipeasy::I18n.format.date` / `time` take `Intl.DateTimeFormat` field
+  options** — `weekday`, `era`, `year`, `month`, `day`, `hour`, `minute`,
+  `second`, `hour12` — with the same values as JS, or a CLDR `skeleton:`. Only
+  the named fields render, in the locale's order: `date(t, weekday: :short,
+  month: :short, day: :numeric)` is "Mon, Dec 21", as in the browser. Before,
+  only `date_style:` / `time_style:` existed, so a short date without the year
+  had no Ruby equivalent.
+- **Test strings.** `Shipeasy.configure_for_testing(strings: { "ru:prod" => {
+  key => value } })` and `Shipeasy.override_strings(profile, strings)` serve a
+  profile's i18n strings from memory, so a test can check a translated render
+  without patching `LabelFetcher`. They render even under `render_keys_only`;
+  `clear_overrides` drops them.
+- **A failed strings fetch is reported.** `LabelFetcher#fetch` used to log a
+  Rails warning and return nil, so a missing `public_key`, a 401 or a timeout
+  silently rendered every server string in its fallback. It still returns nil,
+  but now reports through `see()` ("i18n strings" → "render the fallback copy")
+  with the `profile`, `http_status` and `error` class, and logs outside Rails
+  too. A missing `public_key` is caught before any request is made.
 ## 4.13.0 (2026-12-12)
 
 ### Rails `t` / `I18n.t` read the published Shipeasy strings

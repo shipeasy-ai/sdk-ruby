@@ -23,15 +23,71 @@ module Shipeasy
       #
       # Returns the `{ "locale" => ..., "strings" => { key => value } }` blob,
       # or nil when it cannot be fetched.
+      #
+      # A profile with test strings (`Shipeasy.configure_for_testing(strings:)`
+      # / `Shipeasy.override_strings`) is answered from them, with no network.
+      #
+      # A failed fetch (no public_key, a non-2xx answer, a timeout, bad JSON)
+      # never raises into the render — callers fall back to their default
+      # copy — but it is reported through `see()` with the profile and HTTP
+      # status, so a broken key doesn't silently serve English everywhere.
       def fetch(profile: @config.profile)
+        profile = profile.to_s
+        overridden = self.class.overrides_for(profile)
+        return overridden if overridden
+
         cache_key = "#{LABEL_KEY_PREFIX}#{@config.public_key}:#{profile}"
         cache_fetch(cache_key, @config.label_file_cache_ttl) do
+          if @config.public_key.to_s.empty?
+            raise FetchError.new("no public_key configured", profile: profile)
+          end
+
           url = "#{@config.cdn_base_url}/sdk/i18n/strings?profile=#{URI.encode_www_form_component(profile)}"
-          http_get_json(url, { "X-SDK-Key" => @config.public_key.to_s })
+          http_get_json(url, profile, { "X-SDK-Key" => @config.public_key.to_s })
         end
       rescue => e
-        ::Rails.logger.warn("[Shipeasy::I18n] Failed to fetch labels: #{e.message}") if defined?(::Rails)
+        report_failure(e, profile)
         nil
+      end
+
+      # Raised (and rescued) inside #fetch; what see() receives.
+      class FetchError < StandardError
+        attr_reader :profile, :status
+
+        def initialize(message, profile:, status: nil)
+          @profile = profile
+          @status = status
+          super("i18n strings for #{profile.inspect}: #{message}")
+        end
+      end
+
+      # ---- test strings -------------------------------------------------------
+
+      OVERRIDES = {}
+      OVERRIDES_LOCK = Mutex.new
+
+      # Serve `strings` ({ key => value }) for `profile` instead of the CDN.
+      # Merges into what the profile already has. Backs
+      # `Shipeasy.override_strings` and `configure_for_testing(strings:)`.
+      def self.override_strings(profile, strings)
+        OVERRIDES_LOCK.synchronize do
+          (OVERRIDES[profile.to_s] ||= {}).merge!(strings.to_h.transform_keys(&:to_s))
+        end
+        nil
+      end
+
+      def self.clear_overrides
+        OVERRIDES_LOCK.synchronize { OVERRIDES.clear }
+        nil
+      end
+
+      # The label blob for an overridden profile, or nil.
+      def self.overrides_for(profile)
+        strings = OVERRIDES_LOCK.synchronize { OVERRIDES[profile.to_s]&.dup }
+        return nil unless strings
+
+        locale = Shipeasy::I18n::Formatter.locale_from_profile(profile) || "en"
+        { "locale" => locale, "strings" => strings }
       end
 
       private
@@ -65,14 +121,32 @@ module Shipeasy
         MEMORY_LOCK.synchronize { MEMORY_CACHE.clear }
       end
 
-      def http_get_json(url, headers = {})
+      def report_failure(err, profile)
+        status = err.respond_to?(:status) ? err.status : nil
+        msg = "[Shipeasy::I18n] Failed to fetch labels: #{err.message}"
+        if defined?(::Rails) && ::Rails.respond_to?(:logger) && ::Rails.logger
+          ::Rails.logger.warn(msg)
+        else
+          Shipeasy::Logging.warn(msg)
+        end
+        extras = { profile: profile, error: err.class.name }
+        extras[:http_status] = status if status
+        Shipeasy::SDK.see(err).causes_the("i18n strings").to("render the fallback copy", extras)
+      rescue StandardError
+        nil # reporting must never break a render
+      end
+
+      def http_get_json(url, profile, headers = {})
         uri  = URI.parse(url)
         http = Net::HTTP.new(uri.host, uri.port)
         http.use_ssl      = (uri.scheme == "https")
         http.open_timeout = @config.http_timeout
         http.read_timeout = @config.http_timeout
         res  = http.get(uri.request_uri, { "Accept" => "application/json" }.merge(headers))
-        raise "HTTP #{res.code} fetching #{url}" unless res.is_a?(Net::HTTPSuccess)
+        unless res.is_a?(Net::HTTPSuccess)
+          raise FetchError.new("HTTP #{res.code} from #{url}", profile: profile, status: res.code.to_i)
+        end
+
         JSON.parse(res.body)
       end
     end

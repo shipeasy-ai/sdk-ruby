@@ -90,6 +90,10 @@ Shipeasy::Client.new({ "user_id" => "u_123" }).get_flag("new_checkout") # => tru
 # flip a value on the spot, mid-test:
 Shipeasy.override_flag("new_checkout", false)
 Shipeasy.clear_overrides
+
+# i18n: serve a profile's strings from memory (renders even under render_keys_only)
+Shipeasy.configure_for_testing(strings: { "ru:prod" => { "mail.hi" => "Привет" } })
+Shipeasy.override_strings("ru:prod", "mail.bye" => "Пока")
 ```
 
 Offline (real rules from a snapshot / file):
@@ -173,6 +177,7 @@ SDK's `i18n.format`; Rails optional):
 
 ```ruby
 Shipeasy::I18n.format.date(order.created_at, profile: "ru:prod")   # "11.12.2026"
+Shipeasy::I18n.format.date(t, weekday: :short, month: :short, day: :numeric) # Intl.DateTimeFormat keys: "Mon, Dec 21"
 Shipeasy::I18n.format.currency(10, "EUR", profile: "ru:prod")      # "10,00 €"
 Shipeasy::I18n.format.list(%w[SMS email], profile: "ru:prod")      # "SMS и email"
 Shipeasy::I18n.format.relative(-3, unit: :day, profile: "ru:prod") # "3 дня назад"
