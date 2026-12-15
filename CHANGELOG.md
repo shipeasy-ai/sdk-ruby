@@ -1,5 +1,51 @@
 # Changelog
 
+## 4.15.0 (2026-12-15)
+
+### Modular: load only the modules you use
+
+The gem is now one core plus six modules, each its own require path:
+`shipeasy/flags`, `shipeasy/experiments`, `shipeasy/events`,
+`shipeasy/errors`, `shipeasy/i18n`, `shipeasy/bug_reports`. Require
+`shipeasy/core` and the modules you use, and list them in the one configure
+call:
+
+```ruby
+# Gemfile
+gem "shipeasy-sdk", require: %w[shipeasy/core shipeasy/flags shipeasy/errors]
+
+Shipeasy.configure do |c|
+  c.api_key = ENV.fetch("SHIPEASY_SERVER_KEY")
+  c.modules = [Shipeasy::Flags, Shipeasy::Errors]
+end
+```
+
+No other module's code, and no gem only another module needs, is loaded. The
+SDK fetches only what the listed modules use: `/sdk/flags` for flags or
+experiments (experiments evaluates targeting and holdout gates), and
+`/sdk/experiments` only for experiments; with only errors or events it
+fetches nothing and starts no poll thread. A call into a module you did not
+configure never raises: it warns once, naming the module to add, and returns
+the not-ready default (`get_flag` → `default`, `track` → `nil`, `see` → a
+no-op chain).
+
+`Shipeasy::BugReports.create_bug` / `create_feature_request` file onto the ops
+queue with the client key — a thin door to the existing public intake in
+`Shipeasy::Admin` (needs `gem "faraday"`).
+
+**No change for existing apps.** `require "shipeasy-sdk"` (Bundler's default
+for `gem "shipeasy-sdk"`) still loads every module and starts them all when
+`c.modules` is unset. Every public constant and method — including
+`Shipeasy::Engine`, `Shipeasy::SDK.see` and `Shipeasy.flags` — keeps working.
+
+**`twitter_cldr` stays a dependency in 4.x.** It is used only by the i18n
+module and is loaded lazily on the first formatting call, so core and the
+other modules never load it. It is not made optional yet because `t` itself
+renders `{n, number}` and plural `#` through it: removing it from the gemspec
+in a minor would break existing i18n apps on upgrade. A missing
+`twitter_cldr` now raises a `LoadError` that says which gem to add; making it
+optional is a 5.0 change.
+
 ## 4.14.0 (2026-12-13)
 
 ### ICU message formatting, identical to the browser
