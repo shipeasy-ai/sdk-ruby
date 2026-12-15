@@ -17,6 +17,11 @@ module Shipeasy
   # so every getter reads the same bag.
   #
   # Raises if constructed before `Shipeasy.configure` registered an engine.
+  #
+  # Client is CORE: each method delegates to its module by name (flags,
+  # experiments, events) and never loads module code. A method whose module is
+  # not configured logs ONE warning naming the module to add and returns the
+  # same default as a client that has not fetched yet — it never raises.
   class Client
     # The resolved attribute hash this handle evaluates against.
     attr_reader :attributes
@@ -41,6 +46,8 @@ module Shipeasy
     # rather than propagating into product code.
 
     def get_flag(name, default: false)
+      return default unless module?(:flags, "Client#get_flag")
+
       @engine.get_flag(name, @attributes, default: default)
     rescue StandardError => e
       Shipeasy::Logging.error "[shipeasy] Client#get_flag('#{name}') failed — returning default: #{e.message}"
@@ -48,14 +55,18 @@ module Shipeasy
     end
 
     def get_flag_detail(name)
+      return not_ready_detail unless module?(:flags, "Client#get_flag_detail")
+
       @engine.get_flag_detail(name, @attributes)
     rescue StandardError => e
       Shipeasy::Logging.error "[shipeasy] Client#get_flag_detail('#{name}') failed — returning safe default: #{e.message}"
-      Shipeasy::Engine::FlagDetail.new(value: false, reason: Shipeasy::Engine::REASON_CLIENT_NOT_READY)
+      not_ready_detail
     end
 
     # Configs are not user-scoped, but exposed here for one-stop ergonomics.
     def get_config(name, decode = nil, default: nil)
+      return default unless module?(:flags, "Client#get_config")
+
       @engine.get_config(name, decode, default: default)
     rescue StandardError => e
       Shipeasy::Logging.error "[shipeasy] Client#get_config('#{name}') failed — returning default: #{e.message}"
@@ -82,6 +93,11 @@ module Shipeasy
       end
 
       def assign
+        unless @engine.module_enabled?(:experiments)
+          Shipeasy::Modules.warn_missing(:experiments, "Client#universe(...).assign")
+          return Shipeasy::SDK::Eval::Assignment.new(nil, nil, {})
+        end
+
         @engine.assign_universe(@name, @attributes)
       rescue StandardError => e
         Shipeasy::Logging.error "[shipeasy] Client#universe('#{@name}').assign failed — returning not-enrolled: #{e.message}"
@@ -91,6 +107,8 @@ module Shipeasy
 
     # Killswitches are not user-scoped; forwarded straight to the engine.
     def get_killswitch(name, switch_key = nil)
+      return false unless module?(:flags, "Client#get_killswitch")
+
       @engine.get_killswitch(name, switch_key)
     rescue StandardError => e
       Shipeasy::Logging.error "[shipeasy] Client#get_killswitch('#{name}') failed — returning false: #{e.message}"
@@ -98,11 +116,28 @@ module Shipeasy
     end
 
     def track(event_name, props = {})
+      return nil unless module?(:events, "Client#track")
+
       id = @attributes["user_id"] || @attributes["anonymous_id"]
       @engine.track(id, event_name, props)
     rescue StandardError => e
       Shipeasy::Logging.error "[shipeasy] Client#track('#{event_name}') failed: #{e.message}"
       nil
+    end
+
+    private
+
+    # True when the engine started +name+; otherwise warn once (per module)
+    # and return false so the caller answers its documented default.
+    def module?(name, api)
+      return true if @engine.module_enabled?(name)
+
+      Shipeasy::Modules.warn_missing(name, api)
+      false
+    end
+
+    def not_ready_detail
+      Shipeasy::Engine::FlagDetail.new(value: false, reason: Shipeasy::Engine::REASON_CLIENT_NOT_READY)
     end
   end
 

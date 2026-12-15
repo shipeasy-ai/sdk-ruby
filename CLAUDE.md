@@ -19,6 +19,19 @@ Users are taught exactly **two** things, and the docs must never drift from them
    (`get_flag` / `get_flag_detail` / `get_config` / `get_killswitch` /
    `track`, plus universe assignment via `universe(name).assign`).
 
+The SDK is **modular** (cross-SDK rule, monorepo `.claude/skills/sdk-design`):
+`require "shipeasy/core"` + one require per module (`shipeasy/flags`,
+`experiments`, `events`, `errors`, `i18n`, `bug_reports`) and the explicit
+`c.modules = [Shipeasy::Flags, …]` list; `require "shipeasy-sdk"` stays the
+all-in-one barrel. Core (`lib/shipeasy/core.rb`, `engine.rb`, `client.rb`,
+`config.rb`, `modules.rb`) holds no feature logic; each module mixes its
+methods into `Shipeasy::Engine` from `lib/shipeasy/engine/<module>.rb`, and
+flags/experiments share the internal `engine/rules.rb`. A new feature method
+goes in its module's mixin, never in core, and a `Client` / package-level
+entry point for it checks the module and returns its not-ready default when
+it is absent. `spec/shipeasy/modular_spec.rb` proves isolation per module in
+a fresh process — extend it when you add a module or a file.
+
 Plus the package-level helpers that let users avoid the heavyweight object:
 `Shipeasy.override_flag/override_config/override_experiment/clear_overrides`,
 `Shipeasy.on_change`, `Shipeasy.i18n_script_tag`, `Shipeasy.bootstrap_script_tag`,

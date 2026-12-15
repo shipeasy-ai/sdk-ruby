@@ -176,7 +176,13 @@ module Shipeasy
       def load_cldr
         return if defined?(::TwitterCldr::Formatters::ListFormatter)
 
-        require "twitter_cldr"
+        begin
+          require "twitter_cldr"
+        rescue LoadError => e
+          raise LoadError, "Shipeasy::I18n number/date formatting (format, and the ICU {n, number} / " \
+                           "plural # / {d, date} arguments in t) needs the `twitter_cldr` gem — add " \
+                           "`gem \"twitter_cldr\"` to your Gemfile. (#{e.message})"
+        end
       end
 
       def numeric(value)

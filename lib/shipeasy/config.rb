@@ -78,6 +78,24 @@ module Shipeasy
     #     `engine.init` yourself.
     attr_accessor :init, :poll
 
+    # The modules this process starts — the explicit list that makes the SDK
+    # modular (see Shipeasy::Modules). Each entry is a module constant
+    # (Shipeasy::Flags, Shipeasy::Experiments, Shipeasy::Events,
+    # Shipeasy::Errors, Shipeasy::I18n, Shipeasy::BugReports) or its Symbol
+    # name (:flags). Only listed modules fetch, poll and answer; a call into an
+    # unlisted one warns once and returns its default.
+    #
+    #   require "shipeasy/core"
+    #   require "shipeasy/flags"
+    #   Shipeasy.configure do |c|
+    #     c.api_key = ENV["SHIPEASY_SERVER_KEY"]
+    #     c.modules = [Shipeasy::Flags]
+    #   end
+    #
+    # nil (default): every module under `require "shipeasy-sdk"` (the barrel —
+    # unchanged behaviour), none under `require "shipeasy/core"`.
+    attr_accessor :modules
+
     # Optional transform from YOUR user object (any shape) to the Shipeasy
     # attribute hash every flag/experiment evaluation uses. A callable
     # (lambda/proc or anything responding to #call). Default = identity (the
@@ -132,6 +150,7 @@ module Shipeasy
       @private_attributes   = nil
       @sticky_store         = nil
       @log_level            = :warn
+      @modules              = nil
 
       @project_id           = nil
       @profile              = "default"
@@ -226,6 +245,7 @@ module Shipeasy
         disable_internal_error_reporting: cfg.disable_internal_error_reporting,
         clean_backtrace:    cfg.clean_backtrace,
         dev_overrides:      cfg.dev_overrides,
+        modules:            Shipeasy::Modules.resolve(cfg.modules),
       )
       @engine = engine
       # Capture +engine+ in the closure (not the @engine ivar, which a concurrent
@@ -265,7 +285,7 @@ module Shipeasy
     #   experiments: { name => [group, params] }   forced enrolments
     #   attributes:  same transform as configure (default identity)
     def configure_for_testing(flags: nil, configs: nil, experiments: nil, attributes: nil)
-      engine = Engine.for_testing
+      engine = Engine.for_testing(modules: offline_modules)
       apply_overrides(engine, flags, configs, experiments)
       install_global_engine(engine, attributes)
     end
@@ -281,10 +301,10 @@ module Shipeasy
     def configure_for_offline(snapshot: nil, path: nil, flags: nil, configs: nil, experiments: nil, attributes: nil)
       engine =
         if path
-          Engine.from_file(path)
+          Engine.from_file(path, modules: offline_modules)
         elsif snapshot
           s = snapshot.transform_keys(&:to_s)
-          Engine.from_snapshot(flags: s["flags"], experiments: s["experiments"])
+          Engine.from_snapshot(flags: s["flags"], experiments: s["experiments"], modules: offline_modules)
         else
           raise Error, "Shipeasy.configure_for_offline requires snapshot: or path:"
         end
@@ -298,17 +318,17 @@ module Shipeasy
     # configure_for_offline (or a live configure) set up — they win over the blob
     # until clear_overrides. Require a prior configure* call.
     def override_flag(name, value)
-      require_engine("override_flag").override_flag(name, value)
+      module_engine(:flags, "override_flag")&.override_flag(name, value)
       nil
     end
 
     def override_config(name, value)
-      require_engine("override_config").override_config(name, value)
+      module_engine(:flags, "override_config")&.override_config(name, value)
       nil
     end
 
     def override_experiment(name, group, params)
-      require_engine("override_experiment").override_experiment(name, group, params)
+      module_engine(:experiments, "override_experiment")&.override_experiment(name, group, params)
       nil
     end
 
@@ -333,8 +353,12 @@ module Shipeasy
     # value, for APIs on a sibling subdomain / token-auth APIs the cookie does not
     # reach. The Cookie header wins per cookie name; the header fills in.
     def with_request_overrides(cookie_header, overrides_header: nil)
+      # The signed-override plumbing belongs to the flags/experiments rules
+      # piece; with neither loaded there is nothing to scope.
+      return yield unless defined?(Shipeasy::SDK::RequestOverrides)
+
       eng = engine
-      map = eng && eng.verify_request_overrides(cookie_header, overrides_header)
+      map = eng.respond_to?(:verify_request_overrides) ? eng.verify_request_overrides(cookie_header, overrides_header) : nil
       Shipeasy::SDK::RequestOverrides.scope(map) { yield }
     end
 
@@ -342,7 +366,10 @@ module Shipeasy
     # (HTTP 200, not 304). Requires configure(poll: true). Returns an unsubscribe
     # proc. Accepts a block or any callable.
     def on_change(callable = nil, &block)
-      require_engine("on_change").on_change(callable, &block)
+      eng = module_engine(:flags, "on_change")
+      return proc {} if eng.nil? # no-op unsubscribe
+
+      eng.on_change(callable, &block)
     end
 
     # SSR tag helpers — delegate to the configured global engine, so you never
@@ -355,11 +382,22 @@ module Shipeasy
     # argument only to override the configured value for one tag. The returned
     # tag is html_safe under Rails, so no `.html_safe` at the callsite.
     def i18n_script_tag(client_key = nil, profile: nil, base_url: nil)
-      require_engine("i18n_script_tag").i18n_script_tag(client_key, profile: profile, base_url: base_url)
+      eng = module_engine(:i18n, "i18n_script_tag")
+      return "" if eng.nil?
+
+      eng.i18n_script_tag(client_key, profile: profile, base_url: base_url)
     end
 
     def bootstrap_script_tag(user = nil, anon_id: nil, i18n_profile: nil, base_url: nil)
-      require_engine("bootstrap_script_tag").bootstrap_script_tag(
+      eng = require_engine("bootstrap_script_tag")
+      # The payload is the flags + experiments evaluation; with neither
+      # module there is nothing to bootstrap.
+      unless eng.module_enabled?(:flags) || eng.module_enabled?(:experiments)
+        Shipeasy::Modules.warn_missing(:flags, "Shipeasy.bootstrap_script_tag")
+        return ""
+      end
+
+      eng.bootstrap_script_tag(
         user, anon_id: anon_id, i18n_profile: i18n_profile, base_url: base_url
       )
     end
@@ -420,6 +458,39 @@ module Shipeasy
       end
     end
 
+    # The module names the configured process runs: the global engine's list
+    # when one exists, else `c.modules` resolved (an i18n-only app configures
+    # only a public_key, so it has no engine). Used by the Rails i18n railtie.
+    def configured_modules
+      e = engine
+      return e.modules if e
+
+      Shipeasy::Modules.resolve(config.modules, quiet: true)
+    end
+
+    def module_enabled?(name)
+      n = Shipeasy::Modules.name_of(name)
+      !n.nil? && configured_modules.include?(n)
+    end
+
+    # The modules a configure_for_testing / configure_for_offline engine runs:
+    # c.modules when set, else every loaded module (a test seeds whatever the
+    # code under test reads).
+    def offline_modules
+      config.modules.nil? ? nil : Shipeasy::Modules.resolve(config.modules)
+    end
+
+    # The global engine when +name+ was started on it; otherwise warn once
+    # (naming the module to add) and return nil so the facade no-ops. Still
+    # raises before any configure*, like require_engine.
+    def module_engine(name, fn_name)
+      eng = require_engine(fn_name)
+      return eng if eng.module_enabled?(name)
+
+      Shipeasy::Modules.warn_missing(name, "Shipeasy.#{fn_name}")
+      nil
+    end
+
     # The global engine, or raise a helpful error naming the package-level fn the
     # caller used before any configure*.
     def require_engine(fn_name)
@@ -442,6 +513,7 @@ module Shipeasy
         t.join(1) || t.kill
         @boot_thread = nil
       end
+      Shipeasy::Modules.reset_warnings!
       @config = nil
       @flags_pid = nil
       @flags&.destroy

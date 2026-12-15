@@ -21,6 +21,8 @@ module Shipeasy
       def self.install_backend!
         config = Shipeasy.config
         return unless config.i18n_backend && !config.public_key.to_s.empty?
+        # Only when the i18n module is configured (always, under the barrel).
+        return unless Shipeasy.module_enabled?(:i18n)
 
         require_relative "backend"
         Shipeasy::I18n::Backend.install!

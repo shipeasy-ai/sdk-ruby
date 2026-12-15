@@ -1,6 +1,5 @@
 require_relative "anon_id"
-require_relative "see"
-require_relative "override_cookie"
+require_relative "see_event"
 
 module Shipeasy
   module SDK
@@ -30,7 +29,8 @@ module Shipeasy
     # the cookie is verified ONCE here against the project key Shipeasy serves,
     # and every Shipeasy::Client read while serving the request honours it
     # (programmatic override > signed cookie > normal evaluation). Fail closed,
-    # and cleared in `ensure`.
+    # and cleared in `ensure`. (Only when the flags or experiments module is
+    # loaded — the override plumbing is theirs; core alone just passes through.)
     class RackMiddleware
       ENV_KEY = "shipeasy.anon_id".freeze
       CORRELATION_HEADER = "HTTP_X_SE_CORRELATION".freeze
@@ -45,7 +45,12 @@ module Shipeasy
         AnonId.current = id
         See::Context.correlation_id = env[CORRELATION_HEADER]
         begin
-          status, headers, body = RequestOverrides.scope(verified_overrides(env)) { @app.call(env) }
+          status, headers, body =
+            if defined?(Shipeasy::SDK::RequestOverrides)
+              RequestOverrides.scope(verified_overrides(env)) { @app.call(env) }
+            else
+              @app.call(env)
+            end
         ensure
           # Don't leak the id — or any ambient see() extras — onto the next
           # request handled by this thread.
@@ -67,7 +72,7 @@ module Shipeasy
         return nil unless (cookie && cookie.include?(name)) || (header && header.include?(name))
 
         engine = Shipeasy.engine
-        engine && engine.verify_request_overrides(cookie, header)
+        engine.respond_to?(:verify_request_overrides) ? engine.verify_request_overrides(cookie, header) : nil
       rescue StandardError
         nil
       end

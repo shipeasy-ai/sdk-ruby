@@ -1,6 +1,6 @@
 ---
 name: shipeasy-ruby
-description: Use Shipeasy (feature flags, configs, kill switches, A/B experiments, i18n) from Ruby. Covers Shipeasy.configure + Client.new(user), get_flag/get_config/universe(name).assign/get_killswitch, track, testing, OpenFeature.
+description: Use Shipeasy (feature flags, configs, kill switches, A/B experiments, i18n) from Ruby. Covers Shipeasy.configure + Client.new(user), modular requires (c.modules), get_flag/get_config/universe(name).assign/get_killswitch, track, testing, OpenFeature.
 ---
 
 # Shipeasy Ruby SDK
@@ -43,6 +43,37 @@ the default (one-shot fetch, no thread) is serverless-friendly.
 
 → More: `pages/installation.md` (per-framework setup + generator),
 `pages/configuration.md` (every option).
+
+## Modules — load only what you use
+
+`gem "shipeasy-sdk"` loads every module and starts them all (no change needed).
+To load less, require core + the modules you use and list them — nothing else
+(or the gems it needs) is loaded, and only what they need is fetched:
+
+```ruby
+# Gemfile
+gem "shipeasy-sdk", require: %w[shipeasy/core shipeasy/flags shipeasy/errors]
+
+# config/initializers/shipeasy.rb
+Shipeasy.configure do |c|
+  c.api_key = ENV.fetch("SHIPEASY_SERVER_KEY")
+  c.modules = [Shipeasy::Flags, Shipeasy::Errors]
+end
+```
+
+| Module | require | Covers |
+| --- | --- | --- |
+| `Shipeasy::Flags` | `shipeasy/flags` | get_flag / get_flag_detail / get_config / get_killswitch, flag+config overrides, on_change |
+| `Shipeasy::Experiments` | `shipeasy/experiments` | universe(name).assign, exposures, override_experiment |
+| `Shipeasy::Events` | `shipeasy/events` | track |
+| `Shipeasy::Errors` | `shipeasy/errors` | see / see_violation / control_flow_exception, add_extras |
+| `Shipeasy::I18n` | `shipeasy/i18n` | t, format, locale, i18n tags, Rails helpers + I18n backend |
+| `Shipeasy::BugReports` | `shipeasy/bug_reports` | `create_bug` / `create_feature_request` (client key; needs `gem "faraday"`) |
+
+Under `shipeasy/core`, an unset `c.modules` starts nothing. Calling a module that
+is not configured never raises: it warns once (naming the module to add) and
+returns the not-ready default (`get_flag` → `default`, `track` → nil, `see` →
+no-op). → More: `pages/modules.md`.
 
 ## Evaluate (bound `Client.new(user)` — NO user arg)
 

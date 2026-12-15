@@ -55,6 +55,7 @@ Set any of these in the `configure` block:
 | --- | --- | --- |
 | `api_key` | (required) | Server SDK key. Authenticates evaluation + ingestion. |
 | `attributes` | identity | YOUR user object → the Shipeasy attribute hash. |
+| `modules` | all under `require "shipeasy-sdk"`, none under `require "shipeasy/core"` | The modules to start — constants (`Shipeasy::Flags`) or names (`:flags`). Only listed modules fetch, poll and answer; a call into an unlisted one warns once and returns its default. See [modules](modules.md). |
 | `init` | `true` | Fire the one-shot fetch fire-and-forget. |
 | `poll` | `false` | Start the background poll (refreshes the blob over time). |
 | `base_url` | `https://api.shipeasy.ai` | API base URL for the blobs. Override for local dev / staging. |

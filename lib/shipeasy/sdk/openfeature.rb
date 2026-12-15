@@ -36,9 +36,12 @@ rescue LoadError => e
                    "gem \"openfeature-sdk\". (#{e.message})"
 end
 
-require_relative "../engine"
-require_relative "../config"
-require_relative "../client"
+# A flags adapter (+ track): loads core and exactly the modules it calls.
+# Under `require "shipeasy/core"`, list Shipeasy::Flags (and Shipeasy::Events
+# for OpenFeature track) in c.modules.
+require_relative "../core"
+require_relative "../flags"
+require_relative "../events"
 
 module Shipeasy
   module OpenFeature

@@ -29,6 +29,29 @@ the i18n view helpers and the anon-id Rack middleware, and (once `c.public_key`
 is set) puts the published strings in front of Rails' `I18n` backend. Outside Rails (Sinatra /
 Hanami / scripts) it pulls in no web framework.
 
+### Load only the modules you use
+
+The gem is one core plus six modules — flags, experiments, events, errors,
+i18n and bug reports. `gem "shipeasy-sdk"` loads all of them. To load only what
+you use, name the require paths and list the modules in `configure`:
+
+```ruby
+# Gemfile
+gem "shipeasy-sdk", require: %w[shipeasy/core shipeasy/flags shipeasy/errors]
+```
+
+```ruby
+Shipeasy.configure do |c|
+  c.api_key = ENV.fetch("SHIPEASY_SERVER_KEY")
+  c.modules = [Shipeasy::Flags, Shipeasy::Errors]
+end
+```
+
+Nothing from the other modules (or the gems they need) is loaded, and the SDK
+fetches only what the listed modules use. A call into a module you did not
+configure warns once and returns its default — it never raises. See
+[modules](modules.md).
+
 ### Optional: OpenFeature
 
 The OpenFeature provider needs the `openfeature-sdk` gem (Ruby ≥ 3.4). Add it
@@ -97,6 +120,7 @@ are a no-op.
 | --- | --- | --- |
 | `api_key` | (required) | Server SDK key. Authenticates evaluation + ingestion. |
 | `attributes` | identity | Callable mapping your user object → the Shipeasy attribute hash. |
+| `modules` | all (`shipeasy-sdk`) / none (`shipeasy/core`) | The modules to start, e.g. `[Shipeasy::Flags, Shipeasy::Errors]`. See [modules](modules.md). |
 | `init` | `true` | Fire the one-shot fetch fire-and-forget. |
 | `poll` | `false` | Start the background poll (refreshes the blob over time). |
 | `base_url` | `https://api.shipeasy.ai` | API base URL for the blobs. Override for local dev / staging. |

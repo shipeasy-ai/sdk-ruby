@@ -44,8 +44,15 @@ Gem::Specification.new do |spec|
   spec.executables = ["shipeasy-skill"]
 
   # CLDR locale data (month names, relative-time phrases, currency and list
-  # patterns) for Shipeasy::I18n.format — Ruby has no Intl/ICU. Required lazily
-  # on the first format call, so it costs nothing at boot.
+  # patterns) for the i18n module ONLY: Shipeasy::I18n.format and the ICU
+  # number / plural / date arguments in t (Ruby has no Intl/ICU). Required
+  # lazily on the first formatting call, so core and every other module never
+  # LOAD it — `require "shipeasy/core"` + `require "shipeasy/flags"` does not
+  # touch it. It stays an install-time dependency through 4.x because `t`
+  # itself renders `{n, number}` and plural `#` through it: dropping it in a
+  # minor would break existing i18n users on upgrade. Making it optional (the
+  # soft-require + LoadError message is already in i18n/format.rb) is a 5.0
+  # change.
   spec.add_dependency "twitter_cldr", "~> 6.12"
 
   spec.add_development_dependency "rspec",   "~> 3.13"

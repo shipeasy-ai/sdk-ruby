@@ -34,6 +34,13 @@ flags.track("purchase", { revenue: 49 })             # on conversion
 flags.get_killswitch("payments")
 ```
 
+## Modules
+
+The gem is one core plus six modules (flags, experiments, events, errors, i18n,
+bug reports). `gem "shipeasy-sdk"` loads them all; require `shipeasy/core` plus
+the ones you use and list them in `c.modules` to load nothing else. See
+[modules](modules.md).
+
 ## What the bound `Client` does
 
 Everything you need per request is on `Shipeasy::Client.new(user)` — no user

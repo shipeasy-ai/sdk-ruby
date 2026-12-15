@@ -55,6 +55,11 @@ optional on the constructor — individual operations also accept an explicit
 
 ## File a public ticket
 
+> For intake alone, `Shipeasy::BugReports` (`require "shipeasy/bug_reports"`)
+> wraps these two operations behind the configured client key:
+> `Shipeasy::BugReports.create_bug(title: "…")`. See [modules](modules.md).
+
+
 Two dedicated endpoints, so there is no discriminator to set and no fields from
 the other kind in the request. Both accept just a `title`.
 

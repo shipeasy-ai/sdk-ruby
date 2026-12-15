@@ -21,7 +21,7 @@ require "net/http"
 require "uri"
 require "json"
 require "thread"
-require_relative "see"
+require_relative "see_event"
 require_relative "version"
 
 module Shipeasy
