@@ -21,7 +21,9 @@ module Shipeasy
     #   `{name}`, `{n, number}`, `{d, date}`, `plural`, `selectordinal`,
     #   `select`, rendered in the profile's locale.
     # - `profile:` defaults to `config.profile`.
-    # - With `render_keys_only` (default under the test env) it returns the key.
+    # - With `render_keys_only` (default under the test env) it returns the key,
+    #   unless the profile has test strings (`Shipeasy.override_strings` /
+    #   `configure_for_testing(strings:)`), which then render as published.
     #
     # A hash in the fallback position is taken as the variables, so
     # `t("k", { count: 2 })` reads like `i18n_t("k", { count: 2 })`.
@@ -37,9 +39,9 @@ module Shipeasy
     # Shared by `t` and the `i18n_t` view helper.
     def translate(key, fallback, variables, profile)
       config = Shipeasy.config
-      return key if config.render_keys_only?
-
       profile ||= config.profile
+      return key if config.render_keys_only? && !Shipeasy::I18n::LabelFetcher.overrides_for(profile)
+
       label_file = Shipeasy::I18n::LabelFetcher.new(config).fetch(profile: profile)
       strings = label_file.is_a?(Hash) ? label_file["strings"] : nil
       locale = (label_file.is_a?(Hash) && label_file["locale"]) || profile.to_s.split(":").first

@@ -10,6 +10,9 @@ profile = "{{PROFILE}}" # defaults to config.profile when omitted
 
 f.date(order.created_at, profile: profile)                  # locale's numeric date
 f.date(order.created_at, profile: profile, date_style: :long)
+# Intl.DateTimeFormat field options: weekday/era (:narrow/:short/:long),
+# year/day/hour/minute/second (:numeric/:"2-digit"), month (also :short/:long/:narrow)
+f.date(order.created_at, profile: profile, weekday: :short, month: :short, day: :numeric) # "Mon, Dec 21"
 f.time(order.created_at, profile: profile)                  # hour + minute
 f.number(1234567.5, profile: profile)
 f.currency(order.total, "EUR", profile: profile)

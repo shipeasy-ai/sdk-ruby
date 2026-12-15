@@ -70,23 +70,45 @@ module Shipeasy
       # A date in the profile's locale. Default: the locale's numeric date
       # ("12/11/2026", "11.12.2026"). `date_style:` :short / :medium / :long /
       # :full picks a CLDR style, like JS `dateStyle`.
-      def date(value, profile: nil, locale: nil, date_style: nil, time_zone: nil)
+      #
+      # Or name the fields, with the same keys and values as
+      # `Intl.DateTimeFormat` options, so the server renders what the browser
+      # does:
+      #
+      #   date(t, weekday: :short, month: :short, day: :numeric) # "Mon, Dec 21"
+      #   date(t, month: :short, day: :numeric)                  # "Dec 21"
+      #
+      # `weekday` / `era` (:narrow, :short, :long), `year` / `day` / `hour` /
+      # `minute` / `second` (:numeric, :"2-digit"), `month` (also :narrow,
+      # :short, :long), `hour12` (true / false; default the locale's clock).
+      # `skeleton:` takes a CLDR skeleton directly (`"MMMEd"`).
+      def date(value, profile: nil, locale: nil, date_style: nil, time_zone: nil, skeleton: nil, **fields)
         t = to_time(value, time_zone)
         return INVALID_DATE unless t
 
-        ld = localize_time(t, resolve(profile, locale)).to_date
+        loc = resolve(profile, locale)
+        sk = skeleton || skeleton_from(fields, loc)
+        return format_skeleton(t, sk, loc) if sk
+
+        ld = localize_time(t, loc).to_date
         style = DATE_STYLES.include?(date_style&.to_sym) ? date_style.to_sym : nil
         style ? ld.public_send("to_#{style}_s") : ld.to_additional_s("yMd")
       end
 
       # Time of day in the profile's locale. Default: hour and minute ("12:00
       # PM", "12:00"). `time_style:` :short / :medium / :long / :full picks a
-      # CLDR style, like JS `timeStyle`.
-      def time(value, profile: nil, locale: nil, time_style: nil, time_zone: nil)
+      # CLDR style, like JS `timeStyle`. Takes the same `Intl.DateTimeFormat`
+      # field options and `skeleton:` as `date` (`time(t, hour: :numeric)` →
+      # "12 PM").
+      def time(value, profile: nil, locale: nil, time_style: nil, time_zone: nil, skeleton: nil, **fields)
         t = to_time(value, time_zone)
         return INVALID_DATE unless t
 
-        lt = localize_time(t, resolve(profile, locale)).to_time
+        loc = resolve(profile, locale)
+        sk = skeleton || skeleton_from(fields, loc)
+        return format_skeleton(t, sk, loc) if sk
+
+        lt = localize_time(t, loc).to_time
         style = DATE_STYLES.include?(time_style&.to_sym) ? time_style.to_sym : :short
         lt.public_send("to_#{style}_s")
       end
@@ -153,6 +175,109 @@ module Shipeasy
       end
 
       # ---- internals --------------------------------------------------------
+
+      # `Intl.DateTimeFormat` field options → CLDR skeleton symbols. Order is
+      # the canonical skeleton order (era, year, month, weekday, day, time).
+      INTL_FIELDS = {
+        era: ["G", { "narrow" => 5, "short" => 1, "long" => 4 }],
+        year: ["y", { "numeric" => 1, "2-digit" => 2 }],
+        month: ["M", { "numeric" => 1, "2-digit" => 2, "short" => 3, "long" => 4, "narrow" => 5 }],
+        weekday: ["E", { "short" => 3, "long" => 4, "narrow" => 5 }],
+        day: ["d", { "numeric" => 1, "2-digit" => 2 }],
+        hour: ["j", { "numeric" => 1, "2-digit" => 2 }],
+        minute: ["m", { "numeric" => 1, "2-digit" => 2 }],
+        second: ["s", { "numeric" => 1, "2-digit" => 2 }],
+      }.freeze
+
+      # Pattern letters a skeleton field may appear as in a CLDR pattern
+      # (stand-alone month `L`, stand-alone weekday `c`).
+      PATTERN_ALIASES = { "M" => "ML", "E" => "Ec", "y" => "y", "d" => "d", "G" => "G",
+                          "h" => "hK", "H" => "Hk", "m" => "m", "s" => "s" }.freeze
+
+      # A CLDR skeleton ("MMMEd") from Intl-style options, or nil when none
+      # were given. A value Intl doesn't know is ignored; an unknown option
+      # name raises ArgumentError, as any unknown keyword would.
+      def skeleton_from(fields, loc)
+        unknown = fields.keys.map(&:to_sym) - INTL_FIELDS.keys - [:hour12]
+        raise ArgumentError, "unknown format option(s): #{unknown.join(", ")}" unless unknown.empty?
+
+        sk = +""
+        INTL_FIELDS.each do |name, (letter, widths)|
+          width = widths[fields[name].to_s]
+          next unless width
+
+          letter = hour_letter(fields[:hour12], loc) if letter == "j"
+          sk << letter * width
+        end
+        sk.empty? ? nil : sk
+      end
+
+      def hour_letter(hour12, loc)
+        return "h" if hour12 == true
+        return "H" if hour12 == false
+
+        gregorian(loc)[:formats][:time][:short][:pattern].include?("H") ? "H" : "h"
+      end
+
+      def gregorian(loc)
+        TwitterCldr.get_locale_resource(loc, :calendars)[loc][:calendars][:gregorian]
+      end
+
+      # {"M" => 3, "E" => 3, "d" => 1} for "MMMEd".
+      def skeleton_fields(skeleton)
+        skeleton.to_s.scan(/(([A-Za-z])\2*)/).each_with_object({}) { |(run, l), h| h[l] = run.length }
+      end
+
+      # Format a time with the locale's pattern for `skeleton`, matched the way
+      # ICU's DateTimePatternGenerator does it: pick the available format with
+      # the same fields (text vs numeric month kept apart), then stretch each
+      # field to the width asked for, so "MMMMEEEEd" uses the "MMMEd" pattern
+      # with a long month and weekday ("Monday, December 21").
+      def format_skeleton(t, skeleton, loc)
+        want = skeleton_fields(skeleton)
+        formats = gregorian(loc)[:additional_formats]
+        best = nil
+        formats.each do |key, pattern|
+          have = skeleton_fields(key)
+          next unless have.keys.sort == want.keys.sort
+
+          score = want.sum do |l, w|
+            hw = have[l]
+            (l == "M" && (w >= 3) != (hw >= 3) ? 100 : 0) + (w - hw).abs
+          end
+          best = [score, key, pattern] if best.nil? || score < best[0]
+        end
+        wall = Time.utc(t.year, t.month, t.day, t.hour, t.min, t.sec)
+        return wall.localize(loc).to_additional_s(skeleton) unless best
+
+        render_pattern(stretch(best[2], skeleton_fields(best[1]), want), wall, loc)
+      rescue StandardError
+        localize_time(t, loc).to_date.to_additional_s("yMd")
+      end
+
+      # Widen/narrow each field in a CLDR pattern to the requested width,
+      # leaving quoted literals ('г.') alone.
+      def stretch(pattern, have, want)
+        pattern.split(/('[^']*')/).map do |part|
+          next part if part.start_with?("'")
+
+          want.reduce(part) do |acc, (l, w)|
+            next acc if have[l] == w
+
+            letters = PATTERN_ALIASES.fetch(l, l)
+            acc.gsub(/([#{letters}])\1*/) { |run| run[0] * w }
+          end
+        end.join
+      end
+
+      def render_pattern(pattern, wall, loc)
+        reader = TwitterCldr::DataReaders::DateTimeDataReader.new(
+          loc, type: :additional, additional_format: "yMd", calendar_type: :gregorian
+        )
+        tokens = reader.tokenizer.full_tokenize(pattern)
+        reader.formatter.format(tokens, wall.to_datetime, calendar_type: :gregorian, timezone: "UTC")
+      end
+
 
       def resolve(profile, locale)
         load_cldr

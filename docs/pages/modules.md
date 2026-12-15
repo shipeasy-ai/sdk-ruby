@@ -83,6 +83,7 @@ not fetched yet:
 | `Shipeasy.see(e)...` | a no-op chain, nothing sent |
 | `Shipeasy.on_change` | a no-op unsubscribe proc |
 | `Shipeasy.override_flag` / `override_experiment` | ignored |
+| `Shipeasy.override_strings` | ignored |
 | `Shipeasy.i18n_script_tag` / `bootstrap_script_tag` | `""` |
 
 ## Keep the all-in-one entry

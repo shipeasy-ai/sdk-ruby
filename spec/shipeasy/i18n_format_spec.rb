@@ -41,6 +41,33 @@ RSpec.describe "Shipeasy::I18n.format" do
       expect(f.date(at.to_i * 1000, locale: "en", time_zone: "+00:00")).to eq("12/11/2026")
     end
 
+    it "takes Intl.DateTimeFormat field options, as the JS i18n.format.date does" do
+      d = Time.utc(2099, 12, 21, 9, 5)
+      expect(f.date(d, locale: "en", weekday: :short, month: :short, day: :numeric)).to eq("Mon, Dec 21")
+      expect(f.date(d, locale: "en", month: :short, day: :numeric)).to eq("Dec 21")
+      expect(f.date(d, locale: "en", weekday: "long", year: "numeric", month: "long", day: "numeric"))
+        .to eq("Monday, December 21, 2099")
+      expect(f.date(d, locale: "en", year: :numeric, month: :"2-digit", day: :"2-digit")).to eq("12/21/2099")
+      expect(f.date(d, profile: "ru:prod", weekday: :short, month: :short, day: :numeric)).to eq("пн, 21 дек.")
+      expect(f.date(d, profile: "ru:prod", month: :long, day: :numeric)).to eq("21 декабря")
+      expect(f.date(d, profile: "de:prod", weekday: :short, month: :short, day: :numeric)).to eq("Mo., 21. Dez.")
+    end
+
+    it "takes a CLDR skeleton directly" do
+      expect(f.date(Time.utc(2099, 12, 21), locale: "en", skeleton: "MMMEd")).to eq("Mon, Dec 21")
+    end
+
+    it "takes Intl hour/minute options for time, with the locale's clock" do
+      expect(f.time(at, locale: "en", hour: :numeric)).to eq("12 PM")
+      expect(f.time(at, locale: "en", hour: :numeric, minute: :"2-digit")).to eq("12:00 PM")
+      expect(f.time(at, locale: "de", hour: :numeric, minute: :"2-digit")).to eq("12:00")
+      expect(f.time(at, locale: "en", hour: :numeric, minute: :"2-digit", hour12: false)).to eq("12:00")
+    end
+
+    it "raises on an unknown option name" do
+      expect { f.date(at, locale: "en", wekday: :short) }.to raise_error(ArgumentError, /wekday/)
+    end
+
     it "renders an unparseable value as Invalid Date instead of raising" do
       expect(f.date("not a date", locale: "en")).to eq("Invalid Date")
       expect(f.time(nil, locale: "en")).to eq("Invalid Date")

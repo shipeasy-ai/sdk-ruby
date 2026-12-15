@@ -39,9 +39,36 @@ Override argument shapes:
 - `configs` — `{ name => value }` forced `get_config` results (a `decode` still applies).
 - `experiments` — `{ name => [group, params] }` forced enrolments.
 
+- `strings` — `{ profile => { key => value } }` i18n strings served for that
+  profile instead of the CDN (see [i18n strings in tests](#i18n-strings-in-tests)).
+
 `configure_for_testing` **replaces** any previously-configured engine, so each
 test can reconfigure freely (no reset boilerplate, unlike `configure`'s
 first-config-wins).
+
+## i18n strings in tests
+
+Under the test env `render_keys_only` is on, so `i18n_t` / `Shipeasy::I18n.t`
+render keys. To check a translated render instead — the Russian copy of an
+email, say — give the profile test strings. They are served from memory (no
+CDN, no network) and render even under `render_keys_only`; other profiles keep
+rendering keys:
+
+```ruby
+Shipeasy.configure_for_testing(
+  strings: { "ru:prod" => { "email.welcome.subject" => "Добро пожаловать, {{name}}" } },
+)
+
+Shipeasy::I18n.t("email.welcome.subject", "Welcome, {{name}}", name: "Аня", profile: "ru:prod")
+# => "Добро пожаловать, Аня"
+
+# Per test: add strings to a profile (merged), drop them all with clear_overrides.
+Shipeasy.override_strings("ru:prod", "q.count.few" => "{{count}} вопроса")
+Shipeasy.clear_overrides
+```
+
+Plurals, `{{var}}` interpolation and fallbacks apply as they do to published
+strings. `override_strings` needs no `configure` call.
 
 ## Quick overrides on the spot
 
