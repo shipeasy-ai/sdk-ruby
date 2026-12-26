@@ -67,6 +67,11 @@ optional is a 5.0 change.
   with the `profile`, `http_status` and `error` class, and logs outside Rails
   too. A missing `public_key` is caught before any request is made.
 
+### Admin client: three new error codes
+
+- **Admin client:** `ErrorCode` gains `GENERATOR_NOT_CONNECTED`, `GENERATOR_BALANCE`
+  and `SPEND_LIMIT`, resynced from the admin API spec.
+
 ## 4.14.0 (2026-12-13)
 
 ### ICU message formatting, identical to the browser
