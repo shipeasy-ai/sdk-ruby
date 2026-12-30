@@ -76,6 +76,7 @@ After any of them, you read the same way: `Shipeasy::Client.new(user)`.
 - [experiments](experiments.md) — `universe(name).assign`, `track`
 - [i18n](i18n.md) — Rails view helpers + the SSR loader tag
 - [error-reporting](error-reporting.md) — `see()` structured reporting
+- [bug and feature reports](bug-reports.md) — file tickets from your app, `scope` for one customer
 - [testing](testing.md) — `configure_for_testing`, `configure_for_offline`, overrides
 - [openfeature](openfeature.md) — `Shipeasy::OpenFeature::Provider`
 - [advanced](advanced.md) — anon-id middleware, private attributes, sticky bucketing, manual exposure, SSR

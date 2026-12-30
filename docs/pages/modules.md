@@ -128,40 +128,9 @@ Gemfile `require:` list (above) so these Railties load before Rails initializes.
 
 ## Bug and feature intake
 
-`Shipeasy::BugReports` files onto your project's ops queue with the **client**
-key (`c.public_key`, scope `tickets:public_create`). It is a thin door to the
-public intake in the [Admin API client](admin-api.md):
-
-```ruby
-# Gemfile: gem "shipeasy-sdk", require: %w[shipeasy/core shipeasy/bug_reports]
-#          gem "faraday"
-Shipeasy.configure do |c|
-  c.public_key = ENV.fetch("SHIPEASY_CLIENT_KEY")
-  c.modules    = [Shipeasy::BugReports]
-end
-
-Shipeasy::BugReports.create_bug(
-  title: "Checkout 500s on Safari",          # required
-  steps_to_reproduce: "Open the cart, tap the price row",
-  priority: "high",                          # optional
-  tags: ["ios", "checkout"],                 # optional — matched to existing tags
-  user: { user_id: "u_1", plan: "pro" },     # optional — attaches what the reporter had on
-)
-Shipeasy::BugReports.create_feature_request(title: "Dark mode", use_case: "Reading at night")
-```
-
-When a report is for one of your customers only, name them with `scope`. Triage can
-then limit the change to them, behind a feature flag Shipeasy creates:
-
-```ruby
-Shipeasy::BugReports.create_feature_request(
-  title: "PO number on invoices",
-  scope: { attr: "org_id", value: org.id, label: org.name },
-)
-```
-
-Both return the created ticket. `Shipeasy::BugReports.intake` returns the
-underlying client for the raw calls.
+`create_bug` and `create_feature_request` file onto your project's
+ops queue with the **client** key. Setup, every field, and filing for one
+customer with `scope` are in [Bug and feature reports](bug-reports.md).
 
 ## Tests
 
