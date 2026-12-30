@@ -67,9 +67,27 @@ RSpec.describe "Shipeasy::Admin::Client", if: admin_available do
   it "wires the client key used by the public ticket intake" do
     # The two public ticket ops authenticate with a CLIENT key (X-SDK-Key) on
     # the edge worker, not the admin bearer.
-    expect(build.api_client.config.api_key["clientSdkKey"]).to be_nil
+    expect(build.api_client.config.api_key["X-SDK-Key"]).to be_nil
     scoped = Shipeasy::Admin::Client.new(api_key: "sdk_admin_test", client_key: "sdk_client_test")
-    expect(scoped.api_client.config.api_key["clientSdkKey"]).to eq("sdk_client_test")
+    expect(scoped.api_client.config.api_key["X-SDK-Key"]).to eq("sdk_client_test")
+  end
+
+  it "sends the client key as X-SDK-Key on both public intake calls" do
+    seen = {}
+    stubs = Faraday::Adapter::Test::Stubs.new do |s|
+      %w[/ops/bug /ops/feature-request].each do |path|
+        s.post(path) do |env|
+          seen[path] = env.request_headers["X-SDK-Key"]
+          [201, { "Content-Type" => "application/json" }, '{"number":1}']
+        end
+      end
+    end
+    client = Shipeasy::Admin::Client.new(api_key: "sdk_admin_test", client_key: "sdk_client_test")
+    client.api_client.config.configure_faraday_connection { |c| c.adapter(:test, stubs) }
+    gen = Shipeasy::Admin::Generated
+    client.ops.create_public_bug(gen::CreatePublicBugRequest.new(title: "x"))
+    client.ops.create_public_feature_request(gen::CreatePublicFeatureRequestRequest.new(title: "y"))
+    expect(seen).to eq("/ops/bug" => "sdk_client_test", "/ops/feature-request" => "sdk_client_test")
   end
 
   it "serializes tag names on a public ticket and bounds them" do

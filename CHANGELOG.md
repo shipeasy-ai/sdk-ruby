@@ -1,5 +1,15 @@
 # Changelog
 
+## 4.16.1 (2026-12-30)
+
+### Fix: the public intake now receives the client key
+
+- `Shipeasy::BugReports.create_bug` / `create_feature_request` and
+  `Shipeasy::Admin::Client#ops.create_public_bug` / `create_public_feature_request`
+  sent an empty `X-SDK-Key` header: the client key was stored under the auth
+  scheme's name (`clientSdkKey`) but the generated client reads it under the
+  header name (`X-SDK-Key`), so the intake never saw the key.
+
 ## 4.16.0 (2026-12-30)
 
 ### Say which customer a report is for
