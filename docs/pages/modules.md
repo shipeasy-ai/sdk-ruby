@@ -150,6 +150,16 @@ Shipeasy::BugReports.create_bug(
 Shipeasy::BugReports.create_feature_request(title: "Dark mode", use_case: "Reading at night")
 ```
 
+When a report is for one of your customers only, name them with `scope`. Triage can
+then limit the change to them, behind a feature flag Shipeasy creates:
+
+```ruby
+Shipeasy::BugReports.create_feature_request(
+  title: "PO number on invoices",
+  scope: { attr: "org_id", value: org.id, label: org.name },
+)
+```
+
 Both return the created ticket. `Shipeasy::BugReports.intake` returns the
 underlying client for the raw calls.
 

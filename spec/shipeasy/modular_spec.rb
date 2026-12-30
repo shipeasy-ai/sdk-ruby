@@ -276,9 +276,11 @@ RSpec.describe "modular SDK" do
         expect(ops).to receive(:create_public_bug) do |req|
           expect(req).to be_a(Shipeasy::Admin::Generated::CreatePublicBugRequest)
           expect(req.title).to eq("Checkout 500s")
+          expect(req.to_hash[:scope]).to eq({ attr: "org_id", value: "acme" })
           :filed
         end
-        expect(Shipeasy::BugReports.create_bug(title: "Checkout 500s")).to eq(:filed)
+        scope = { attr: "org_id", value: "acme" }
+        expect(Shipeasy::BugReports.create_bug(title: "Checkout 500s", scope: scope)).to eq(:filed)
       end
     end
 
