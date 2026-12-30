@@ -14,7 +14,7 @@ require 'date'
 require 'time'
 
 module Shipeasy::Admin::Generated
-  # Body for `POST /ops/bug`. The same bug fields as `CreateBugRequest`, minus the `type` discriminator — the path already says what is being filed, plus the public intake's own `dedupKey`.
+  # Body for `POST /ops/bug`. The same bug fields as `CreateBugRequest`, minus the `type` discriminator — the path already says what is being filed, plus the public intake's own `user`, `scope` and `dedupKey`.
   class CreatePublicBugRequest < ApiModelBase
     # One-line bug title (no leading/trailing whitespace).
     attr_accessor :title
@@ -60,6 +60,9 @@ module Shipeasy::Admin::Generated
 
     # The reporter's SDK identity — the same user attribute object your app passes to the Shipeasy SDK to evaluate flags (`user_id`, `anonymous_id`, `email`, plus any targeting attributes). When present, Shipeasy evaluates every feature flag, kill switch and running experiment for this user at filing time and stores the result on the ticket as `context.reporter`, so triage (and any agent working the ticket) sees exactly which features the reporter had on. The browser and React Native devtools attach the identified user automatically. Omit it (or send `null`) to file without a feature snapshot.
     attr_accessor :user
+
+    # The one user or account of yours this bug is for, e.g. `{ \"attr\": \"org_id\", \"value\": \"acme\", \"label\": \"Acme Inc\" }`. Shown on the ticket. If the change turns out to be specific to them, triage offers to build it for that scope only, behind a flag limited to it. Reports without a `dedupKey` dedupe per scope, so two customers asking for the same thing file two tickets. A `dedupKey` repeat never changes the ticket's scope; one that arrives from another scope is noted in the \"re-triggered\" comment. Omit it (or send `null`) when the fix is for everyone.
+    attr_accessor :scope
 
     # Caller-chosen dedupe identity for this report, stored on the ticket. A repeat submission carrying the same key does NOT file a second ticket: the open ticket already holding that key is refreshed from this payload (title and the report fields overwritten, a \"re-triggered\" comment appended) and returned with `deduped: true` and `updated: true`. Triage state a human owns — status, priority, assignee, tags — is left untouched, and a `resolved`/`wont_fix` ticket no longer holds the key, so a failure that comes back after being closed files a fresh ticket. Omit it to fall back to the derived (title + `context.step`) dedupe, whose repeats return the existing ticket unchanged.
     attr_accessor :dedup_key
@@ -107,6 +110,7 @@ module Shipeasy::Admin::Generated
         :'viewport' => :'viewport',
         :'context' => :'context',
         :'user' => :'user',
+        :'scope' => :'scope',
         :'dedup_key' => :'dedupKey',
         :'notify' => :'notify'
       }
@@ -140,6 +144,7 @@ module Shipeasy::Admin::Generated
         :'viewport' => :'String',
         :'context' => :'Hash<String, Object>',
         :'user' => :'Hash<String, Object>',
+        :'scope' => :'PublicTicketScope',
         :'dedup_key' => :'String',
         :'notify' => :'NotificationTarget'
       }
@@ -156,6 +161,7 @@ module Shipeasy::Admin::Generated
         :'viewport',
         :'context',
         :'user',
+        :'scope',
         :'notify'
       ])
     end
@@ -250,6 +256,10 @@ module Shipeasy::Admin::Generated
         if (value = attributes[:'user']).is_a?(Hash)
           self.user = value
         end
+      end
+
+      if attributes.key?(:'scope')
+        self.scope = attributes[:'scope']
       end
 
       if attributes.key?(:'dedup_key')
@@ -480,6 +490,7 @@ module Shipeasy::Admin::Generated
           viewport == o.viewport &&
           context == o.context &&
           user == o.user &&
+          scope == o.scope &&
           dedup_key == o.dedup_key &&
           notify == o.notify
     end
@@ -493,7 +504,7 @@ module Shipeasy::Admin::Generated
     # Calculates hash code according to all attributes.
     # @return [Integer] Hash code
     def hash
-      [title, steps_to_reproduce, actual_result, expected_result, priority, status, assignee_id, subscribers, tags, reporter_email, page_url, user_agent, viewport, context, user, dedup_key, notify].hash
+      [title, steps_to_reproduce, actual_result, expected_result, priority, status, assignee_id, subscribers, tags, reporter_email, page_url, user_agent, viewport, context, user, scope, dedup_key, notify].hash
     end
 
     # Builds the object from hash
