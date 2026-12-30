@@ -28,11 +28,13 @@ RSpec.describe "Shipeasy::I18n.format" do
       expect(f.date(at, profile: "de:prod", date_style: :long)).to eq("11. Dezember 2026")
     end
 
+    # twitter_cldr 6.15.2 took CLDR's narrow no-break space before AM/PM; earlier
+    # 6.x has a plain one. Both are right, and the gemspec allows both.
     it "formats the time of day in the value's own zone" do
-      expect(f.time(at, profile: "en:prod")).to eq("12:00 PM")
+      expect(f.time(at, profile: "en:prod")).to match(/\A12:00[ \u202F]PM\z/)
       expect(f.time(at, profile: "ru:prod")).to eq("12:00")
-      expect(f.time(Time.new(2026, 12, 11, 9, 5, 0, "+03:00"), locale: "en")).to eq("9:05 AM")
-      expect(f.time(at, locale: "en", time_zone: "+03:00")).to eq("3:00 PM")
+      expect(f.time(Time.new(2026, 12, 11, 9, 5, 0, "+03:00"), locale: "en")).to match(/\A9:05[ \u202F]AM\z/)
+      expect(f.time(at, locale: "en", time_zone: "+03:00")).to match(/\A3:00[ \u202F]PM\z/)
     end
 
     it "accepts a Date, an ISO string and epoch milliseconds" do
