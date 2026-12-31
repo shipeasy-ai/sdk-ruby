@@ -73,7 +73,10 @@ module Shipeasy
       def initialize(api_key:, project_id: nil, base_url: "https://shipeasy.ai", client_key: nil)
         config = Generated::Configuration.new
         config.access_token = api_key
-        config.api_key["clientSdkKey"] = client_key if client_key
+        # The generated auth_settings read the key back under its header name
+        # (`api_key_with_prefix('X-SDK-Key')`), not the scheme name
+        # `clientSdkKey` — storing it under the scheme name sent an empty header.
+        config.api_key["X-SDK-Key"] = client_key if client_key
         scheme, _, host = base_url.rpartition("://")
         config.scheme = scheme unless scheme.empty?
         config.host = host.empty? ? base_url : host

@@ -269,7 +269,7 @@ RSpec.describe "modular SDK" do
         Shipeasy.configure { |c| c.public_key = "sdk_client_x"; c.modules = [:bug_reports] }
         intake = Shipeasy::BugReports.intake
         expect(intake).to be_a(Shipeasy::Admin::Client)
-        expect(intake.api_client.config.api_key["clientSdkKey"]).to eq("sdk_client_x")
+        expect(intake.api_client.config.api_key["X-SDK-Key"]).to eq("sdk_client_x")
 
         ops = double("ops")
         allow(Shipeasy::BugReports).to receive(:intake).and_return(double(ops: ops))
